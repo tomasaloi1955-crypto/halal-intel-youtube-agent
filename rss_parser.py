@@ -1,15 +1,42 @@
 import feedparser
+import html
 import json
 import os
+import random
+import re
 import requests
 from datetime import datetime, timedelta
 
+# ИСТОЧНИКИ. Раньше были только TechCrunch/VentureBeat/MIT/Verge — там в основном
+# раунды инвестиций и корпоративные сделки, скучно для широкой аудитории. Теперь —
+# «вирусные» ИИ-новости: что обсуждают в TikTok/X, новые фишки ChatGPT/Claude/Gemini,
+# скандалы, открытия, запреты ИИ на платформах, Китай vs США.
 RSS_FEEDS = [
-    "https://techcrunch.com/category/artificial-intelligence/feed/",
-    "https://venturebeat.com/category/ai/feed/",
-    "https://feeds.feedburner.com/mit-technology-review/",
+    # Русскоязычные техно-СМИ — пишут ровно такие «народные» ИИ-новости
+    "https://3dnews.ru/news/rss/",
+    "https://www.ixbt.com/export/news.rss",
+    "https://habr.com/ru/rss/hub/artificial_intelligence/",
+    "https://kod.ru/rss/",
+    # Англоязычные: вирусное и обсуждаемое
+    "https://the-decoder.com/feed/",                       # только ИИ, быстро и по делу
+    "https://hnrss.org/best?q=AI+OR+LLM+OR+Claude+OR+ChatGPT+OR+OpenAI",  # что обсуждают айтишники
+    "https://www.reddit.com/r/singularity/top/.rss?t=day",  # топ дня про ИИ
+    "https://www.reddit.com/r/ChatGPT/top/.rss?t=day",
     "https://www.theverge.com/ai-artificial-intelligence/rss/index.xml",
 ]
+
+# Публичные Telegram-каналы с ИИ-новостями (читаем веб-превью t.me/s/<канал>, бот не нужен).
+# Переопределяется секретом NEWS_TG_CHANNELS="канал1,канал2" (юзернеймы без @).
+DEFAULT_TG_CHANNELS = ["denissexy", "data_secrets", "ai_newz", "seeallochnaya"]
+
+PER_SOURCE_CAP = 5  # чтобы один источник не забивал весь пул
+
+_AI_RE = re.compile(
+    r"\b(ai|a\.i\.|gpt|llm|chatgpt|openai|anthropic|claude|gemini|grok|deepseek|qwen|kimi|"
+    r"mistral|copilot|midjourney|sora|veo|suno|neural|chatbot|robot|humanoid|agi)\b"
+    r"|(?<![а-яё])ии(?![а-яё])|нейросет|нейронк|искусственн|чат-?бот|робот",
+    re.IGNORECASE,
+)
 
 from paths import dpath
 SEEN_FILE = dpath("seen_articles.json")
@@ -72,57 +99,131 @@ def fetch_article_text(url, timeout=15, max_chars=6000):
         return None
 
 
+def _is_ai(text):
+    return bool(_AI_RE.search(text or ""))
+
+
+def _clean(text):
+    text = re.sub(r"<[^>]+>", " ", text or "")
+    return re.sub(r"\s+", " ", html.unescape(text)).strip()
+
+
+def _fetch_rss(url, seen, cutoff):
+    out = []
+    feed = feedparser.parse(url, agent="Mozilla/5.0 (compatible; HalalIntelBot/1.0)")
+    for entry in feed.entries:
+        link = entry.get("link")
+        if not link or link in seen:
+            continue
+        published = entry.get("published_parsed") or entry.get("updated_parsed")
+        if published and datetime(*published[:6]) < cutoff:
+            continue
+        title = _clean(entry.get("title", ""))
+        summary = _clean(entry.get("summary", entry.get("description", "")))
+        if not _is_ai(title + " " + summary):
+            continue
+        out.append({"title": title, "summary": summary[:1500], "link": link,
+                    "source": feed.feed.get("title", url)})
+        if len(out) >= PER_SOURCE_CAP:
+            break
+    return out
+
+
+def _fetch_tg_channel(channel, seen, cutoff):
+    """Читает последние посты публичного канала с t.me/s/<канал>. Заголовок — первая
+    строка поста. Если в посте есть внешняя ссылка — она становится link (по ней потом
+    дочитаем полную статью), иначе ссылка на сам пост."""
+    try:
+        from bs4 import BeautifulSoup
+        r = requests.get(f"https://t.me/s/{channel}", timeout=20,
+                         headers={"User-Agent": "Mozilla/5.0"})
+        r.raise_for_status()
+    except Exception as e:
+        print(f"[TG-НОВОСТИ] {channel}: не удалось прочитать ({e})")
+        return []
+    soup = BeautifulSoup(r.text, "html.parser")
+    out = []
+    for msg in reversed(soup.select(".tgme_widget_message")):  # новые сначала
+        post_id = msg.get("data-post")
+        body = msg.select_one(".tgme_widget_message_text")
+        if not post_id or not body:
+            continue
+        t = msg.select_one("time[datetime]")
+        if t:
+            try:
+                dt = datetime.fromisoformat(t["datetime"]).replace(tzinfo=None)
+                if dt < cutoff:
+                    continue
+            except ValueError:
+                pass
+        for br in body.find_all("br"):
+            br.replace_with("\n")
+        text = body.get_text().strip()
+        if len(text) < 120 or not _is_ai(text):
+            continue  # короткие репосты/реклама/мемы без текста
+        if re.search(r"#?(реклама|промо|erid)", text, re.IGNORECASE):
+            continue
+        post_link = f"https://t.me/{post_id}"
+        ext = [a["href"] for a in body.find_all("a", href=True)
+               if a["href"].startswith("http") and "t.me/" not in a["href"]]
+        link = ext[0] if ext else post_link
+        if link in seen or post_link in seen:
+            continue
+        title = text.split("\n", 1)[0][:140]
+        out.append({"title": title, "summary": text[:1500], "link": link,
+                    "source": f"Telegram @{channel}"})
+        if len(out) >= PER_SOURCE_CAP:
+            break
+    return out
+
+
 def fetch_latest_news(max_articles=3, persist=True):
     """
-    Собирает свежие AI-новости. При persist=False (режим пула для выбора лучшей)
-    статьи НЕ помечаются использованными — это делает вызывающий код через mark_seen()
-    только для реально выбранной новости, чтобы не «сжигать» остальные.
+    Собирает свежие ИИ-новости из RSS и Telegram-каналов — понемногу из каждого
+    источника и вперемешку, чтобы в пул попадали разные площадки.
+    При persist=False (режим пула для выбора лучшей) статьи НЕ помечаются
+    использованными — это делает вызывающий код через mark_seen() только для реально
+    выбранной новости, чтобы не «сжигать» остальные.
     """
     seen = load_seen()
-    articles = []
     cutoff = datetime.now() - timedelta(hours=48)
 
+    per_source = []
     for url in RSS_FEEDS:
         try:
-            feed = feedparser.parse(url)
-            for entry in feed.entries:
-                if entry.link in seen:
-                    continue
-                # Check if recent enough
-                published = entry.get("published_parsed")
-                if published:
-                    pub_dt = datetime(*published[:6])
-                    if pub_dt < cutoff:
-                        continue
-
-                title = entry.get("title", "")
-                summary = entry.get("summary", entry.get("description", ""))
-
-                # Basic AI keyword filter
-                keywords = ["ai", "artificial intelligence", "gpt", "llm",
-                            "machine learning", "openai", "anthropic", "gemini",
-                            "neural", "robot", "automation", "chatbot"]
-                text_lower = (title + " " + summary).lower()
-                if not any(kw in text_lower for kw in keywords):
-                    continue
-
-                articles.append({
-                    "title": title,
-                    "summary": summary[:1500],
-                    "link": entry.link,
-                    "source": feed.feed.get("title", url),
-                })
-
-                seen.add(entry.link)  # локальная защита от дублей в этом проходе
-
-                if len(articles) >= max_articles:
-                    if persist:
-                        save_seen(seen)
-                    return articles
-
+            items = _fetch_rss(url, seen, cutoff)
         except Exception as e:
             print(f"[RSS] Error parsing {url}: {e}")
+            items = []
+        if items:
+            per_source.append(items)
 
+    channels = [c.strip().lstrip("@") for c in
+                os.getenv("NEWS_TG_CHANNELS", ",".join(DEFAULT_TG_CHANNELS)).split(",") if c.strip()]
+    for ch in channels:
+        items = _fetch_tg_channel(ch, seen, cutoff)
+        if items:
+            per_source.append(items)
+
+    # По одной новости из каждого источника по кругу — так пул разнообразный.
+    random.shuffle(per_source)
+    articles, titles = [], set()
+    while per_source and len(articles) < max_articles:
+        for items in list(per_source):
+            if not items:
+                per_source.remove(items)
+                continue
+            a = items.pop(0)
+            key = re.sub(r"\W+", "", a["title"].lower())[:60]
+            if a["link"] in seen or key in titles:
+                continue
+            titles.add(key)
+            seen.add(a["link"])
+            articles.append(a)
+            if len(articles) >= max_articles:
+                break
+
+    print(f"[НОВОСТИ] Собрано кандидатов: {len(articles)}")
     if persist:
         save_seen(seen)
     return articles

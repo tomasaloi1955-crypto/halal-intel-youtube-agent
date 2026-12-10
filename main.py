@@ -193,7 +193,7 @@ def run_ai_trick():
 def run_wow_news():
     """«Вау-новость» — одна новость в неделю, поданная через запоминающуюся цифру."""
     log.info("=== ВАУ-НОВОСТЬ ===")
-    pool = fetch_latest_news(max_articles=12, persist=False)
+    pool = fetch_latest_news(max_articles=25, persist=False)
     if not pool:
         log.info("Нет новых статей")
         return None
@@ -258,7 +258,7 @@ def publish_long(content, slug):
 def run_digest():
     log.info("=== ДАЙДЖЕСТ НОВОСТЕЙ ===")
     # Собираем пул и выбираем самую интересную (не помечаем seen до выбора)
-    pool = fetch_latest_news(max_articles=12, persist=False)
+    pool = fetch_latest_news(max_articles=25, persist=False)
     if not pool:
         log.info("Нет новых статей")
         return
