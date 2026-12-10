@@ -6,6 +6,8 @@ import random
 import requests
 from dotenv import load_dotenv
 
+from post_style import POST_STYLE
+
 load_dotenv()
 genai.configure(api_key=os.getenv("GEMINI_API_KEY"))
 model = genai.GenerativeModel("gemini-2.5-flash")
@@ -61,8 +63,11 @@ SYSTEM_BASE = """Ты контент-редактор YouTube-канала "Ха
 
 ПРАВИЛО ВОВЛЕЧЕНИЯ: скрипт заканчивается ОДНИМ конкретным вопросом по теме ролика
 (не общим "а ты как думаешь?", не "подпишись"), на который зрителю легко ответить в
-комментариях. Этот же вопрос дословно ставь ПЕРВОЙ строкой поля description, начав
-с эмодзи ❓."""
+комментариях.
+
+ПОЛЕ description пиши как короткий новостной пост — по правилам ниже (это же стиль
+постов в Telegram-канале):
+""" + POST_STYLE
 
 # Нишевые хэштеги — вместо общих #ИИ #технологии, где канал тонет.
 NICHE_TAGS = ["халяльбизнес", "мусульманскийбизнес", "нейросетидлябизнеса",
@@ -151,7 +156,7 @@ def process_digest(article):
   "cover_subtitle": "подзаголовок 4-6 слов",
   "tags": {NICHE_TAGS_JSON},
   "pexels_keywords": ["2-3 ПРЕДМЕТНЫХ англ. запроса по сути новости, БЕЗ людей/лиц/тела/медицины — техника/роботы/чипы/устройства и НАЗВАНИЕ компании из новости если есть, напр. 'humanoid robot','data center','nvidia chip'"],
-  "description": "описание 150-200 слов на русском. ПЕРВАЯ строка — ❓ и тот же вопрос зрителю, что в конце скрипта. Затем разбор. В конце: 'Полный разбор и вопрос недели — в Telegram → {CHANNEL_LINK}. Внедрение ИИ под ключ — {BRAND_HANDLE}.' и хэштеги: {NICHE_HASHTAGS}"
+  "description": "пост на русском строго по СТИЛЮ ПОСТА из инструкции выше: заголовок с эмодзи, 2-4 коротких абзаца с фактами и цифрами, живая мысль в конце. В конце, после пустой строки: 'Больше коротких ИИ-новостей — в Telegram → {CHANNEL_LINK}. Внедрение ИИ под ключ — {BRAND_HANDLE}.' и хэштеги: {NICHE_HASHTAGS}"
 }}
 
 Новость: {article['title']}
@@ -181,7 +186,7 @@ def process_automation(topic):
   "cover_subtitle": "подзаголовок 4-6 слов",
   "tags": {NICHE_TAGS_JSON},
   "pexels_keywords": ["{topic['keywords'][0] if topic.get('keywords') else 'business automation'}", "automation technology", "robot office workflow"],
-  "description": "описание 200-250 слов на русском. ПЕРВАЯ строка — ❓ и тот же вопрос зрителю, что в конце скрипта. Затем польза для предпринимателя. В конце:\\n\\nХочешь такое решение для своего бизнеса?\\n👉 {BRAND_HANDLE}\\nПолный разбор и вопрос недели — в Telegram: {CHANNEL_LINK}\\n\\n{NICHE_HASHTAGS}"
+  "description": "пост на русском строго по СТИЛЮ ПОСТА из инструкции выше: заголовок с эмодзи, 2-4 коротких абзаца с фактами и цифрами, живая мысль в конце. В конце, после пустой строки:\\n\\nХочешь такое решение для своего бизнеса?\\n👉 {BRAND_HANDLE}\\nБольше коротких ИИ-новостей — в Telegram: {CHANNEL_LINK}\\n\\n{NICHE_HASHTAGS}"
 }}
 
 Тип бизнеса: {topic['business']}
@@ -211,7 +216,7 @@ def process_tool_review(topic):
   "cover_subtitle": "подзаголовок 4-6 слов",
   "tags": {NICHE_TAGS_JSON},
   "pexels_keywords": ["{topic['keywords'][0] if topic.get('keywords') else 'ai technology'}", "computer screen interface", "digital technology abstract"],
-  "description": "описание 150-200 слов на русском. ПЕРВАЯ строка — ❓ и тот же вопрос зрителю, что в конце скрипта. Затем честно о пользе инструмента. В конце: 'Больше разборов ИИ-инструментов и автоматизации — в Telegram: {CHANNEL_LINK}' и хэштеги: {NICHE_HASHTAGS}"
+  "description": "пост на русском строго по СТИЛЮ ПОСТА из инструкции выше: заголовок с эмодзи, 2-4 коротких абзаца с фактами и цифрами, живая мысль в конце. В конце, после пустой строки: 'Больше коротких ИИ-новостей — в Telegram: {CHANNEL_LINK}' и хэштеги: {NICHE_HASHTAGS}"
 }}
 
 Инструмент: {topic.get('tool_name', '')}
@@ -254,7 +259,7 @@ def process_halal_verdict(topic):
   "cover_subtitle": "сам приём в 3-5 словах",
   "tags": {NICHE_TAGS_JSON},
   "pexels_keywords": ["{kw[0]}", "{kw[1] if len(kw) > 1 else 'business office'}", "{kw[2] if len(kw) > 2 else 'technology abstract'}"],
-  "description": "описание 150-200 слов на русском. ПЕРВАЯ строка — ❓ и тот же вопрос зрителю, что в конце скрипта. Затем суть спора и вердикт. Обязательно строка: 'Это не фетва — это честный разбор. Не согласен? Напиши в комментариях, разберём.' В конце: 'Полный разбор и спор — в Telegram: {CHANNEL_LINK}. Внедрение ИИ в бизнес — {BRAND_HANDLE}.' и хэштеги: {NICHE_HASHTAGS}"
+  "description": "пост на русском строго по СТИЛЮ ПОСТА из инструкции выше: заголовок с эмодзи, 2-4 коротких абзаца с фактами и цифрами, живая мысль в конце. Одной строкой где-то в тексте: 'Это не фетва — это честный разбор. Не согласен? Напиши в комментариях.' В конце, после пустой строки: 'Больше коротких ИИ-новостей — в Telegram: {CHANNEL_LINK}. Внедрение ИИ в бизнес — {BRAND_HANDLE}.' и хэштеги: {NICHE_HASHTAGS}"
 }}
 
 Приём для разбора: {practice}""")
