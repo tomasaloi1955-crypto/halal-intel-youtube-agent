@@ -238,6 +238,18 @@ def run_news_promo(publish=True):
     if not pool or len(pool) < 2:
         log.info("Мало свежих новостей для рубрики")
         return None
+    # Вставка-кейс звучит естественно только после новости о новой возможности.
+    # Взломы, суды, увольнения, скандалы и игры отсекаем до выбора: просьбу «не бери»
+    # в промпте нейросеть выполняет не всегда.
+    bad = re.compile(
+        r"(?<![а-яё])(?:уязвим|взлом|хакер|утечк|закрыт[а-яё]* ключ|суд(?:а|е|ом|ы|ах)?\b|"
+        r"иск(?:а|е|ом|и)?\b|уволь|увольн|сокращени[ея] штат|скандал|погиб|смерт|войн|"
+        r"видеоигр|игр(?:а|у|ы|е|ой)\b|игров)|cyberpunk|hdcp|"
+        r"\b(?:hack|breach|vulnerab|exploit|leak|lawsuit|sue[sd]?|layoff|"
+        r"fired|scandal|dead|death|war|election|game[s]?|gaming)\b", re.I)
+    clean = [a for a in pool if not bad.search(a["title"] + " " + a.get("summary", "")[:300])]
+    if len(clean) >= 2:
+        pool = clean
     # Порядок: сначала самая интересная по мнению ИИ, потом остальные свежие.
     first = pick_most_interesting(pool)
     ordered = [pool[first]] + [a for i, a in enumerate(pool) if i != first]
