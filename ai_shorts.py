@@ -306,3 +306,136 @@ def process_verdict_short(topic):
         {"kind": "cta", "say": c.get("cta_say", ""), "text": c.get("cta_text", "")},
     ]
     return _pack(scenes, c, VERDICT_RUBRIC)
+
+
+# ── рубрика «ИИ-новости + кейс» ─────────────────────────────────────────────
+# Две новости ИИ и между ними короткая вставка «а у меня это уже работает так»:
+# живая автоматизация Фариды (promo_bank.py). Новость даёт повод досмотреть,
+# вставка показывает, что автор не пересказчик, а делает это руками, и зовёт
+# в Telegram за таким же решением. Ролик длиннее остальных рубрик (45-55 с),
+# поэтому каждая реплика всё равно короткая, а картинка меняется каждые 5-8 с.
+
+NEWS_PROMO_RUBRIC = "ИИ-новости + кейс"
+
+NEWS_PROMO_LENGTH = """ДЛИНА: весь ролик — 45-55 секунд, это 100-120 слов ВСЕГО на все
+реплики вместе. Реплики короткие, разговорные, на «ты». Не пересказывай заголовок,
+который и так виден на экране: голос объясняет, что это значит."""
+
+
+def _source_name(article):
+    """Короткое имя источника для плашки: домен статьи или название ленты."""
+    import re as _re
+    link = article.get("link", "")
+    m = _re.match(r"https?://(?:www\.)?([^/]+)", link)
+    if m and "t.me" not in m.group(1):
+        return m.group(1)
+    return (article.get("source") or "")[:40]
+
+
+def process_news_promo(articles):
+    """articles — 2-8 свежих новостей. Возвращает content для publish_brand_shorts
+    плюс поля _main_link/_second_link, чтобы вызывающий пометил новости как
+    использованные и снял снимки заголовков."""
+    from promo_bank import listing as promo_listing, by_id as promo_by_id, PROMOS, clip_path
+    arts = [a for a in (articles or []) if a.get("title")][:8]
+    if len(arts) < 2:
+        return None
+    news_list = "\n\n".join(
+        f"[{i}] Источник: {_source_name(a)}\nЗаголовок: {a['title']}\n{a.get('summary', '')[:900]}"
+        for i, a in enumerate(arts))
+
+    prompt = f"""{SYSTEM_BASE}
+{_hook_block()}
+Рубрика «{NEWS_PROMO_RUBRIC}»: две свежие новости ИИ, а между ними короткая вставка
+о том, как автор канала (Фарида, делает автоматизацию для бизнеса) уже применяет
+похожее у себя. Вставка — не реклама в лоб, а мост: «пока они делают X, у меня
+это уже работает так». Вставка звучит от первого лица, женский род.
+
+{NEWS_PROMO_LENGTH}
+{SCREEN_RULE}
+
+ШАГ 1. Из списка новостей выбери ГЛАВНУЮ (main) и ВТОРУЮ, покороче (second) —
+две разные темы. Бери то, что понятно без техбэкграунда и что можно потрогать.
+ШАГ 2. Выбери ОДИН кейс автора, который ближе всего к главной новости. Факты кейса
+бери ТОЛЬКО из описания ниже, ничего не добавляй и не придумывай цифр.
+
+Кейсы автора:
+{promo_listing()}
+
+Новости:
+{news_list}
+
+Верни ТОЛЬКО валидный JSON:
+{{
+  "main": номер главной новости,
+  "second": номер второй новости,
+  "promo_id": "id кейса из списка",
+  "hook_say": "первая фраза, 10-14 слов — сам факт главной новости, без вопроса",
+  "hook_text": "на экран, до 7 слов",
+  "main_headline_ru": "заголовок главной новости по-русски, до 12 слов, без кликбейта",
+  "main_say": "14-20 слов: что произошло, простыми словами, с конкретикой из новости",
+  "number": "одна короткая величина из главной новости или пустая строка, если цифры нет",
+  "number_text": "что это за число, до 8 слов (пусто, если цифры нет)",
+  "number_say": "8-12 слов про эту цифру (пусто, если цифры нет)",
+  "me_say": "10-14 слов: что это меняет для предпринимателя уже сейчас",
+  "me_text": "на экран, до 6 слов",
+  "promo_say": "18-26 слов от первого лица: мост от новости к кейсу и сам кейс",
+  "promo_text": "на экран под окном с записью, до 8 слов",
+  "second_headline_ru": "заголовок второй новости по-русски, до 10 слов",
+  "second_say": "12-16 слов: вторая новость коротко и почему она интересна",
+  "cta_say": "ОДИН конкретный вопрос зрителю по теме главной новости + 'а настроить такое — пиши в Telegram'",
+  "cta_text": "на экран, до 6 слов",
+  "bg_queries": ["3 англ. запроса для ФОНОВЫХ фото — предметы и обстановка по теме, БЕЗ людей и лиц: экран, ноутбук, техника, абстракция. Первым — кадр с компьютером"],
+  "title_shorts": "заголовок до 60 символов про главную новость, без стоп-слов и капслока",
+  "cover_text": "3-5 слов",
+  "cover_subtitle": "4-6 слов",
+  "tags": {NICHE_TAGS_JSON},
+  "description": "описание 120-160 слов. ПЕРВАЯ строка — ❓ и тот же вопрос. Дальше обе новости по 1-2 предложения с названием источника. В конце: 'Хотите такую же автоматизацию — пишите {BRAND_HANDLE}. Полный разбор — в Telegram → {CHANNEL_LINK}.' и хэштеги: {NICHE_HASHTAGS}"
+}}"""
+    c = _call_gemini(prompt)
+    if not isinstance(c, dict) or not c.get("hook_say"):
+        return None
+
+    def _idx(v, default):
+        try:
+            v = int(v)
+            return v if 0 <= v < len(arts) else default
+        except Exception:
+            return default
+
+    mi = _idx(c.get("main"), 0)
+    si = _idx(c.get("second"), 1 if mi != 1 else 0)
+    if si == mi:
+        si = next(i for i in range(len(arts)) if i != mi)
+    main, second = arts[mi], arts[si]
+    promo = promo_by_id(c.get("promo_id")) or PROMOS[0]
+    clip = clip_path(promo)
+
+    scenes = [
+        {"kind": "hook", "say": c.get("hook_say", ""), "text": c.get("hook_text", "")},
+        {"kind": "headline", "say": c.get("main_say", ""),
+         "text": c.get("main_headline_ru", "") or main["title"],
+         "source": _source_name(main), "link": main.get("link"), "label": "Новость дня"},
+    ]
+    if (c.get("number") or "").strip() and (c.get("number_say") or "").strip():
+        scenes.append({"kind": "number", "say": c.get("number_say", ""),
+                       "number": c.get("number", ""), "text": c.get("number_text", ""),
+                       "label": "Цифра"})
+    scenes += [
+        {"kind": "text", "say": c.get("me_say", ""), "text": c.get("me_text", ""),
+         "label": "Что это меняет для тебя"},
+        {"kind": "promo", "say": c.get("promo_say", ""),
+         "text": c.get("promo_text", "") or promo["screen"],
+         "name": promo["name"], "offer": promo["offer"],
+         "clip": clip, "has_clip": bool(clip), "label": "Как это у меня"},
+        {"kind": "headline", "say": c.get("second_say", ""),
+         "text": c.get("second_headline_ru", "") or second["title"],
+         "source": _source_name(second), "link": second.get("link"),
+         "label": "И ещё новость"},
+        {"kind": "cta", "say": c.get("cta_say", ""), "text": c.get("cta_text", "")},
+    ]
+    out = _pack(scenes, c, NEWS_PROMO_RUBRIC)
+    out["_main_link"] = main.get("link")
+    out["_second_link"] = second.get("link")
+    out["_promo_id"] = promo["id"]
+    return out

@@ -14,7 +14,7 @@ from rss_parser import fetch_latest_news, mark_seen, fetch_article_text
 from ai_processor import (process_digest, process_automation, process_tool_review,
                           pick_most_interesting)
 from ai_shorts import (process_prompt_card, process_ai_trick, process_wow_news,
-                       process_verdict_short)
+                       process_verdict_short, process_news_promo)
 from voice_gen import generate_voice, generate_voice_timed
 from video_maker import (make_video, create_thumbnail, make_brand_shorts,
                          next_episode_number)
@@ -80,6 +80,15 @@ def publish_shorts(content, slug):
     create_thumbnail(content["cover_text"], content["cover_subtitle"], thumb,
                      bg_query=" ".join(content.get("pexels_keywords", [])[:2]))
 
+    if not publish:
+        # Предпросмотр: ролик, обложка и тексты лежат в output/, никуда не уходят.
+        meta = os.path.join(OUTPUT_DIR, f"{slug}_preview.json")
+        with open(meta, "w", encoding="utf-8") as f:
+            json.dump({k: v for k, v in content.items() if not k.startswith("_")},
+                      f, ensure_ascii=False, indent=2)
+        log.info(f"👀 Предпросмотр готов (не опубликован): {video}, {thumb}, {meta}")
+        return video
+
     vid_id = upload_video(video, thumb, content["title_shorts"],
                           content["description"], content["tags"], is_shorts=True)
     if vid_id:
@@ -102,7 +111,7 @@ def publish_shorts(content, slug):
     return vid_id
 
 
-def publish_brand_shorts(content, slug):
+def publish_brand_shorts(content, slug, publish=True, voice_path=None):
     """Shorts нового формата: содержание рисуется в кадре, кадры меняются в такт голосу.
 
     Отличие от publish_shorts(): там озвучка ложилась на случайный сток с Pexels.
@@ -117,7 +126,13 @@ def publish_brand_shorts(content, slug):
     log.info(f"Выпуск #{episode} — {content.get('rubric', '')} ({len(scenes)} кадров)")
 
     audio_path = os.path.join(OUTPUT_DIR, f"{slug}_shorts.mp3")
-    audio, alignment = generate_voice_timed(content["shorts_script"], audio_path)
+    if voice_path:
+        # Своя запись голоса: разметки по словам нет, кадры лягут пропорционально
+        # длине реплик (shorts_timing._from_text_length).
+        log.info(f"Озвучка — своя запись: {voice_path}")
+        audio, alignment = voice_path, None
+    else:
+        audio, alignment = generate_voice_timed(content["shorts_script"], audio_path)
     if not audio:
         log.error("Shorts: озвучка не удалась")
         alert_fail("Shorts — озвучка (ElevenLabs)", content.get("title_shorts", "")[:60])
@@ -211,6 +226,76 @@ def run_wow_news():
 
     return _run_short("Вау-новость", article["title"],
                       process_wow_news(article), slugify(article["title"]))
+
+
+def run_news_promo(publish=True):
+    """«ИИ-новости + кейс» — две новости ИИ и между ними живой пример автоматизации
+    автора (promo_bank.py). publish=False собирает ролик в output/ и ничего не публикует."""
+    log.info("=== ИИ-НОВОСТИ + КЕЙС ===" + ("" if publish else " (предпросмотр)"))
+    pool = fetch_latest_news(max_articles=25, persist=False)
+    if not pool or len(pool) < 2:
+        log.info("Мало свежих новостей для рубрики")
+        return None
+    # Порядок: сначала самая интересная по мнению ИИ, потом остальные свежие.
+    first = pick_most_interesting(pool)
+    ordered = [pool[first]] + [a for i, a in enumerate(pool) if i != first]
+    cands = []
+    for a in ordered[:6]:
+        txt = fetch_article_text(a["link"]) if "t.me/" not in a["link"] else ""
+        cands.append({**a, "summary": txt} if txt and len(txt) > len(a.get("summary", "")) else a)
+
+    content = process_news_promo(cands)
+    if not content:
+        log.error("ИИ-новости + кейс: генерация сценария не удалась (часто это квота Gemini)")
+        alert_fail("ИИ-новости + кейс — генерация сценария", ordered[0]["title"][:60])
+        return None
+    slug = slugify("np_" + (content.get("title_shorts") or ordered[0]["title"]))
+
+    # Скриншот настоящего заголовка — для доверия: «это не я придумала».
+    try:
+        from headline_shot import shoot_headline
+        for i, sc in enumerate(content["scenes"]):
+            if sc.get("kind") == "headline" and sc.get("link"):
+                sc["shot"] = shoot_headline(sc["link"],
+                                            os.path.join(OUTPUT_DIR, f"{slug}_hl{i}.png"))
+    except Exception as e:
+        log.warning(f"Снимки заголовков: {e}")
+
+    if publish:
+        for k in ("_main_link", "_second_link"):
+            if content.get(k):
+                mark_seen(content[k])
+    else:
+        # Для своей озвучки: текст, который читать, лежит рядом с роликом.
+        with open(os.path.join(OUTPUT_DIR, f"{slug}_ТЕКСТ_ДЛЯ_ОЗВУЧКИ.txt"), "w",
+                  encoding="utf-8") as f:
+            f.write(content.get("shorts_script", ""))
+        with open(os.path.join(OUTPUT_DIR, f"{slug}_content.json"), "w",
+                  encoding="utf-8") as f:
+            json.dump(content, f, ensure_ascii=False, indent=2)
+
+    if not publish:
+        return publish_brand_shorts(content, slug, publish=False)
+    return _run_short("ИИ-новости + кейс", content.get("title_shorts", ""), content, slug)
+
+
+def build_from_content(content_json, voice_file=None, publish=False):
+    """Пересобрать ролик из сохранённого сценария — например, с твоей озвучкой:
+    python main.py --news-promo-build output/np_xxx_content.json my_voice/np.m4a"""
+    with open(content_json, encoding="utf-8") as f:
+        content = json.load(f)
+    slug = os.path.basename(content_json).replace("_content.json", "")
+    if voice_file and voice_file.rsplit(".", 1)[-1].lower() != "mp3":
+        import subprocess
+        mp3 = os.path.join(OUTPUT_DIR, f"{slug}_myvoice.mp3")
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", voice_file,
+                        "-ar", "44100", "-ac", "1", "-b:a", "192k", mp3], check=True)
+        voice_file = mp3
+    if publish:
+        for k in ("_main_link", "_second_link"):
+            if content.get(k):
+                mark_seen(content[k])
+    return publish_brand_shorts(content, slug, publish=publish, voice_path=voice_file)
 
 
 def run_verdict_short():
@@ -441,6 +526,7 @@ def run_agent():
             "prompt_card": run_prompt_card,
             "ai_trick": run_ai_trick,
             "wow_news": run_wow_news,
+            "news_promo": run_news_promo,
             "halal_verdict": run_verdict_short,
             "digest": run_digest,
             "tool_review": run_tool_review,
@@ -538,6 +624,14 @@ if __name__ == "__main__":
             run_ai_trick()
         elif sys.argv[1] == "--wow-news":
             run_wow_news()
+        elif sys.argv[1] == "--news-promo":
+            run_news_promo()
+        elif sys.argv[1] == "--news-promo-dry":
+            # собрать ролик в output/, ничего не публикуя
+            run_news_promo(publish=False)
+        elif sys.argv[1] == "--news-promo-build":
+            # пересобрать из сохранённого сценария, по желанию со своей озвучкой
+            build_from_content(sys.argv[2], sys.argv[3] if len(sys.argv) > 3 else None)
         elif sys.argv[1] == "--check-voice":
             # Проверяет папку my_voice и монтирует если есть файлы
             import glob

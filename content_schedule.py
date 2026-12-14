@@ -1,4 +1,5 @@
 # content_schedule.py
+import os
 from datetime import datetime
 from topic_researcher import (get_next_topic, prefetch_topics, get_next_tool_topic,
                               prefetch_tool_topics, get_next_verdict_topic,
@@ -28,6 +29,7 @@ LABELS = {
     "ai_trick": "ИИ за 20 секунд",
     "halal_verdict": "Халяль или харам?",
     "wow_news": "Вау-новость",
+    "news_promo": "ИИ-новости + кейс",
     # старые типы — оставлены, чтобы не падать на записях в очереди длинных видео
     "digest": "Дайджест новостей ИИ",
     "tool_review": "Обзор ИИ-инструмента",
@@ -38,8 +40,24 @@ BRAND_HANDLE = "@Freya2013"
 CHANNEL_LINK = "https://t.me/Halalaifreya"
 
 
+def _news_promo_days():
+    """Дни рубрики «ИИ-новости + кейс» из переменной NEWS_PROMO_DAYS,
+    номера дней через запятую (0 — понедельник ... 6 — воскресенье).
+    Пусто — рубрика не выходит по расписанию, только вручную (--news-promo)."""
+    raw = os.getenv("NEWS_PROMO_DAYS", "")
+    days = set()
+    for part in raw.split(","):
+        part = part.strip()
+        if part.isdigit() and 0 <= int(part) <= 6:
+            days.add(int(part))
+    return days
+
+
 def get_today_content_type():
-    return SCHEDULE[datetime.now().weekday()]
+    wd = datetime.now().weekday()
+    if wd in _news_promo_days():
+        return "news_promo"
+    return SCHEDULE[wd]
 
 
 def get_automation_topic():

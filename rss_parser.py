@@ -17,12 +17,20 @@ RSS_FEEDS = [
     "https://www.ixbt.com/export/news.rss",
     "https://habr.com/ru/rss/hub/artificial_intelligence/",
     "https://kod.ru/rss/",
-    # Англоязычные: вирусное и обсуждаемое
-    "https://the-decoder.com/feed/",                       # только ИИ, быстро и по делу
+    "https://vc.ru/rss/all",                                # бизнес и кейсы автоматизации
+    # Англоязычные первоисточники: релизы из первых рук
+    "https://openai.com/news/rss.xml",
+    "https://deepmind.google/blog/rss.xml",
+    "https://huggingface.co/blog/feed.xml",
+    # Англоязычные СМИ и подборки: вирусное и обсуждаемое
+    "https://techcrunch.com/category/artificial-intelligence/feed/",
+    "https://www.marktechpost.com/feed/",
+    "https://www.therundown.ai/feed",
     "https://hnrss.org/best?q=AI+OR+LLM+OR+Claude+OR+ChatGPT+OR+OpenAI",  # что обсуждают айтишники
     "https://www.reddit.com/r/singularity/top/.rss?t=day",  # топ дня про ИИ
     "https://www.reddit.com/r/ChatGPT/top/.rss?t=day",
     "https://www.theverge.com/ai-artificial-intelligence/rss/index.xml",
+    # Убрано 14.12.2026: the-decoder.com запрещает роботам читать ленту.
 ]
 
 # Публичные Telegram-каналы с ИИ-новостями (читаем веб-превью t.me/s/<канал>, бот не нужен).
@@ -103,6 +111,24 @@ def _is_ai(text):
     return bool(_AI_RE.search(text or ""))
 
 
+# Темы, которые канал не берёт ни в каком виде: банки и кредиты, алкоголь, азарт и
+# ставки, страхование, форекс и крипто-спекуляции. Ищем по ЦЕЛЫМ словам: простое
+# «содержит подстроку» отсеяло бы «publish» из-за «pub» и «барьер» из-за «бар».
+_HARAM_NEWS_RE = re.compile(
+    r"\b(banks?|banking|loans?|mortgages?|casinos?|gambling|betting|sportsbooks?|"
+    r"poker|lottery|alcohol|beer|wine|whisky|vodka|pork|tobacco|cigarettes?|"
+    r"insurance|insurers?|forex|crypto\w*|bitcoin|ethereum|memecoins?)\b"
+    r"|банк(?!ет)|(?<![а-яё])(кредит|ипотек|займ|микрозайм|казино|азарт|став(?:к|ок)[а-яё]* на спорт|"
+    r"букмекер|лотере|алкогол|пиво|пива|пивн|вин[оау](?![а-яё])|водк|свинин|табак|сигарет|"
+    r"страхов|форекс|крипт|биткоин)",
+    re.IGNORECASE,
+)
+
+
+def is_haram_news(text):
+    return bool(_HARAM_NEWS_RE.search(text or ""))
+
+
 def _clean(text):
     text = re.sub(r"<[^>]+>", " ", text or "")
     return re.sub(r"\s+", " ", html.unescape(text)).strip()
@@ -121,6 +147,8 @@ def _fetch_rss(url, seen, cutoff):
         title = _clean(entry.get("title", ""))
         summary = _clean(entry.get("summary", entry.get("description", "")))
         if not _is_ai(title + " " + summary):
+            continue
+        if is_haram_news(title + " " + summary):
             continue
         out.append({"title": title, "summary": summary[:1500], "link": link,
                     "source": feed.feed.get("title", url)})
@@ -162,6 +190,8 @@ def _fetch_tg_channel(channel, seen, cutoff):
         if len(text) < 120 or not _is_ai(text):
             continue  # короткие репосты/реклама/мемы без текста
         if re.search(r"#?(реклама|промо|erid)", text, re.IGNORECASE):
+            continue
+        if is_haram_news(text):
             continue
         post_link = f"https://t.me/{post_id}"
         ext = [a["href"] for a in body.find_all("a", href=True)
