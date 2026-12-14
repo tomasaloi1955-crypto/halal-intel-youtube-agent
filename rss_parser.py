@@ -207,6 +207,22 @@ def _fetch_tg_channel(channel, seen, cutoff):
     return out
 
 
+_URL_DATE_RE = re.compile(r"/(20\d\d)/(\d{1,2})(?:/(\d{1,2}))?/")
+
+
+def _stale_by_url(link, max_days=10):
+    """Свежий пост в канале или на HN может ссылаться на статью полугодовой давности.
+    Многие сайты пишут дату в адресе (/2026/05/04/) — по ней и отсекаем."""
+    m = _URL_DATE_RE.search(link or "")
+    if not m:
+        return False
+    try:
+        y, mo, d = int(m.group(1)), int(m.group(2)), int(m.group(3) or 28)
+        return datetime(y, mo, d) < datetime.now() - timedelta(days=max_days)
+    except ValueError:
+        return False
+
+
 def fetch_latest_news(max_articles=3, persist=True):
     """
     Собирает свежие ИИ-новости из RSS и Telegram-каналов — понемногу из каждого
@@ -245,7 +261,7 @@ def fetch_latest_news(max_articles=3, persist=True):
                 continue
             a = items.pop(0)
             key = re.sub(r"\W+", "", a["title"].lower())[:60]
-            if a["link"] in seen or key in titles:
+            if a["link"] in seen or key in titles or _stale_by_url(a["link"]):
                 continue
             titles.add(key)
             seen.add(a["link"])
