@@ -259,7 +259,8 @@ def run_news_promo(publish=True):
         for i, sc in enumerate(content["scenes"]):
             if sc.get("kind") == "headline" and sc.get("link"):
                 sc["shot"] = shoot_headline(sc["link"],
-                                            os.path.join(OUTPUT_DIR, f"{slug}_hl{i}.png"))
+                                            os.path.join(OUTPUT_DIR, f"{slug}_hl{i}.png"),
+                                            expect=sc.get("orig_title"))
     except Exception as e:
         log.warning(f"Снимки заголовков: {e}")
 

@@ -358,7 +358,8 @@ def process_news_promo(articles):
 две разные темы. Бери то, что понятно без техбэкграунда и что можно потрогать:
 новый инструмент, новая возможность, то, что уже можно применить в работе.
 НЕ бери главной: новости о том, что ИИ-контент плох или людям надоел, увольнения,
-суды, скандалы, взломы и уязвимости, смерти, политику. С такой новостью вставка
+суды, скандалы, взломы и уязвимости, смерти, политику, игры с насилием и 18+
+(канал халяльный). С такой новостью вставка
 про автоматизацию звучит как противоречие.
 ШАГ 2. Выбери ОДИН кейс автора, который ближе всего к главной новости. Факты кейса
 бери ТОЛЬКО из описания ниже, ничего не добавляй и не придумывай цифр.
@@ -419,7 +420,8 @@ def process_news_promo(articles):
         {"kind": "hook", "say": c.get("hook_say", ""), "text": c.get("hook_text", "")},
         {"kind": "headline", "say": c.get("main_say", ""),
          "text": c.get("main_headline_ru", "") or main["title"],
-         "source": _source_name(main), "link": main.get("link"), "label": "Новость дня"},
+         "source": _source_name(main), "link": main.get("link"),
+         "orig_title": main.get("title"), "label": "Новость дня"},
     ]
     if (c.get("number") or "").strip() and (c.get("number_say") or "").strip():
         scenes.append({"kind": "number", "say": c.get("number_say", ""),
@@ -435,7 +437,7 @@ def process_news_promo(articles):
         {"kind": "headline", "say": c.get("second_say", ""),
          "text": c.get("second_headline_ru", "") or second["title"],
          "source": _source_name(second), "link": second.get("link"),
-         "label": "И ещё новость"},
+         "orig_title": second.get("title"), "label": "И ещё новость"},
         {"kind": "cta", "say": c.get("cta_say", ""), "text": c.get("cta_text", "")},
     ]
     out = _pack(scenes, c, NEWS_PROMO_RUBRIC)
