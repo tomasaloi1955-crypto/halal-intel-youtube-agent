@@ -37,6 +37,7 @@ jobs:
       - name: Собрать ролик (без публикации)
         env:
           DATA_DIR: state
+          PREVIEW_ONLY: "1"
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
@@ -44,6 +45,12 @@ jobs:
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           ANTHROPIC_API_KEY: ${{ secrets.ANTHROPIC_API_KEY }}
         run: python main.py --news-promo-dry
+
+      - name: Показать сценарий, заголовок и описание
+        if: always()
+        run: |
+          for f in output/np_*_preview.json; do [ -f "$f" ] && cat "$f"; done
+          ls -la output/np_* || true
 
       - name: Выложить ролик в артефакты запуска
         if: always()

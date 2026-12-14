@@ -80,15 +80,6 @@ def publish_shorts(content, slug):
     create_thumbnail(content["cover_text"], content["cover_subtitle"], thumb,
                      bg_query=" ".join(content.get("pexels_keywords", [])[:2]))
 
-    if not publish:
-        # Предпросмотр: ролик, обложка и тексты лежат в output/, никуда не уходят.
-        meta = os.path.join(OUTPUT_DIR, f"{slug}_preview.json")
-        with open(meta, "w", encoding="utf-8") as f:
-            json.dump({k: v for k, v in content.items() if not k.startswith("_")},
-                      f, ensure_ascii=False, indent=2)
-        log.info(f"👀 Предпросмотр готов (не опубликован): {video}, {thumb}, {meta}")
-        return video
-
     vid_id = upload_video(video, thumb, content["title_shorts"],
                           content["description"], content["tags"], is_shorts=True)
     if vid_id:
@@ -117,6 +108,8 @@ def publish_brand_shorts(content, slug, publish=True, voice_path=None):
     Отличие от publish_shorts(): там озвучка ложилась на случайный сток с Pexels.
     Здесь ролик собирается из фирменных кадров (shorts_frames.py), а тайминги берутся
     из посимвольной разметки ElevenLabs — приём, на котором держится арабский канал."""
+    if os.getenv("PREVIEW_ONLY", "").strip() in ("1", "true", "yes"):
+        publish = False  # предпросмотр в облаке: никакой заливки, что бы ни вызвали
     scenes = content.get("scenes") or []
     if not scenes:
         log.error("Shorts: сценарий без сцен — нечего показывать в кадре")
@@ -151,6 +144,15 @@ def publish_brand_shorts(content, slug, publish=True, voice_path=None):
 
     thumb = os.path.join(OUTPUT_DIR, f"{slug}_s_thumb.jpg")
     create_thumbnail(content.get("cover_text", ""), content.get("cover_subtitle", ""), thumb)
+
+    if not publish:
+        # Предпросмотр: ролик, обложка и тексты лежат в output/, никуда не уходят.
+        meta = os.path.join(OUTPUT_DIR, f"{slug}_preview.json")
+        with open(meta, "w", encoding="utf-8") as f:
+            json.dump({k: v for k, v in content.items() if not k.startswith("_")},
+                      f, ensure_ascii=False, indent=2)
+        log.info(f"👀 Предпросмотр готов (не опубликован): {video}, {thumb}, {meta}")
+        return video
 
     vid_id = upload_video(video, thumb, content["title_shorts"],
                           content["description"], content["tags"], is_shorts=True)
