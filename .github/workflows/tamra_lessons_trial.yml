@@ -1,0 +1,52 @@
+# Пробный прогон авто-уроков Tamra (декабрь 2026): 2 ролика без публикации.
+# Работает только пушем в ветку tamra-lessons; ничего не выкладывает, состояние бота не трогает.
+# Ролики и сценарии кладутся в папку trial/ этой ветки.
+name: tamra_lessons_trial
+
+on:
+  push:
+    branches: [tamra-lessons]
+    paths:
+      - ".github/workflows/tamra_lessons_trial.yml"
+      - "trial/plan.txt"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tamra_lessons_trial
+  cancel-in-progress: false
+
+jobs:
+  trial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: ffmpeg и шрифты
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          curl -fsSL -o brand/fonts/Nunito.ttf "https://github.com/google/fonts/raw/main/ofl/nunito/Nunito%5Bwght%5D.ttf" || echo "Nunito не скачался"
+          curl -fsSL -o brand/fonts/NotoNaskhArabic.ttf "https://github.com/google/fonts/raw/main/ofl/notonaskharabic/NotoNaskhArabic%5Bwght%5D.ttf" || echo "арабский шрифт не скачался"
+          pip install Pillow==10.4.0 requests python-dotenv
+          python -c "from PIL import features; print('raqm', features.check('raqm'))"
+      - name: Собрать пробные уроки
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_TTS_API_KEY: ${{ secrets.GEMINI_TTS_API_KEY }}
+          TAMRA_GEMINI_API_KEY: ${{ secrets.TAMRA_GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
+        run: python -u -m tamra.lessons --out trial/out --plan "$(cat trial/plan.txt)"
+      - name: Сохранить ролики в ветку
+        if: always()
+        run: |
+          git config user.name "tamra-lessons-trial"
+          git config user.email "tamra-lessons-trial@users.noreply.github.com"
+          find trial/out -name "*.wav" -delete 2>/dev/null || true
+          git add trial/out || true
+          git diff --cached --quiet && { echo "нечего сохранять"; exit 0; }
+          git commit -m "trial: пробные уроки $(date -u +%F_%H%M) [skip ci]"
+          git push
