@@ -69,6 +69,7 @@ HELP = (
     "• темы — все 30 тем роликов\n"
     "• кадры — подобрать новые кадры для последнего черновика\n"
     "• обложка — нарисовать другую обложку для последнего черновика\n"
+    "• урок — собрать урок-шортс по следующей теме (сами приходят пн, ср, пт, вс)\n"
     "• очередь — что и когда выйдет\n"
     "• ютуб — подключить YouTube-канал с телефона\n"
     "• канал — подключить Telegram-канал (ролики будут выходить и туда)\n"
@@ -115,7 +116,8 @@ def load_state():
     st.setdefault("last_publish_date", None)
     st.setdefault("last_fail_notice", None)
     st.setdefault("tg_channel", None)   # {"id", "username", "title"} — куда ещё публикуем
-    used_days = [d["day"] for d in st["drafts"] + st["queue"]]
+    st.setdefault("lessons", {"cursor": {}, "last_date": None})  # авто-уроки (lessons.py)
+    used_days = [d["day"] for d in st["drafts"] + st["queue"] if d.get("day")]
     st["day"] = max([st["day"]] + [x + 1 for x in used_days])  # номер следующего ролика
     return st
 
@@ -280,6 +282,11 @@ def _fallback_media(spec, srcdir):
 def render(draft):
     """Собирает видео черновика (или берёт уже собранное). Возвращает (mp4, обложка)."""
     workdir = os.path.join(WORK, draft["id"])
+    if draft.get("kind") == "lesson":  # урок собран при создании и лежит в Telegram
+        out = os.path.join(workdir, "lesson.mp4")
+        if not os.path.exists(out):
+            download(draft["video_file_id"], out)
+        return out, None
     out = os.path.join(workdir, f"tamra_day{draft['day']}.mp4")
     cover = os.path.splitext(out)[0] + "_cover.jpg"
     if os.path.exists(out) and os.path.exists(cover) and draft.get("rendered_hook") == draft["texts"]["hook"]:
@@ -441,11 +448,22 @@ def _fmt_date(d):
     return f"{d.day} {months[d.month - 1]}"
 
 
+def label(d):
+    """Как называть ролик в сообщениях: «День 7» или «Урок: Таблица на 9»."""
+    if d.get("kind") == "lesson":
+        return f"Урок: {d['texts']['hook']}"
+    return f"День {d['day']}"
+
+
+def _queue_name(d):
+    return label(d) if d.get("kind") == "lesson" else f"День {d['day']}: {d['texts']['hook']}"
+
+
 def queue_text(st):
     if not st["queue"]:
         return "Очередь пуста. Одобри черновик кнопкой «✅ В очередь»."
     dates = _slot_dates(st, len(st["queue"]))
-    lines = [f"• {_fmt_date(dt)}, {st['publish_hour']}:00 — День {d['day']}: {d['texts']['hook']}"
+    lines = [f"• {_fmt_date(dt)}, {st['publish_hour']}:00 — {_queue_name(d)}"
              for dt, d in zip(dates, st["queue"])]
     return "🗓 Очередь публикаций:\n" + "\n".join(lines)
 
@@ -453,9 +471,9 @@ def queue_text(st):
 def enqueue(st, chat, d):
     st["drafts"] = [x for x in st["drafts"] if x["id"] != d["id"]]
     st["queue"].append(d)
-    st["queue"].sort(key=lambda x: x["day"])
+    st["queue"].sort(key=lambda x: x.get("day") or 10 ** 6)  # уроки — после «Дней», по порядку одобрения
     dt = _slot_dates(st, len(st["queue"]))[st["queue"].index(d)]
-    send(chat, f"✅ «День {d['day']}» в очереди — выйдет {_fmt_date(dt)} в {st['publish_hour']}:00.\n\n"
+    send(chat, f"✅ «{label(d)}» в очереди — выйдет {_fmt_date(dt)} в {st['publish_hour']}:00.\n\n"
                + queue_text(st))
 
 
@@ -473,7 +491,7 @@ def publish_item(st, chat, d):
                               tg_channel=st.get("tg_channel"))
     except Exception as e:
         st["queue"].insert(0, d)
-        send(chat, f"🔴 «День {d['day']}» не опубликован: {str(e)[:300]}. Остаётся в очереди.")
+        send(chat, f"🔴 «{label(d)}» не опубликован: {str(e)[:300]}. Остаётся в очереди.")
         return False
     if not any(v.startswith("✅") for v in results.values()):
         st["queue"].insert(0, d)
@@ -482,10 +500,10 @@ def publish_item(st, chat, d):
         today = datetime.now(_tz()).date().isoformat()
         if st.get("last_fail_notice") != today:  # не спамим каждые 15 минут
             st["last_fail_notice"] = today
-            send(chat, f"⏸ «День {d['day']}» ждёт в очереди — ни одна площадка не приняла:\n"
+            send(chat, f"⏸ «{label(d)}» ждёт в очереди — ни одна площадка не приняла:\n"
                        + "\n".join(f"{k}: {v}" for k, v in results.items()))
         return False
-    send(chat, f"🚀 Вышел «День {d['day']}»:\n" + "\n".join(f"{k}: {v}" for k, v in results.items()))
+    send(chat, f"🚀 Вышел «{label(d)}»:\n" + "\n".join(f"{k}: {v}" for k, v in results.items()))
     st["history"] = (st["history"] + [{
         "day": d["day"], "date": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
         "hook": d["texts"]["hook"], "results": results}])[-90:]
@@ -614,6 +632,10 @@ def handle_message(st, msg):
     if low in ("готово", "/go", "собрать", "/build", "собери"):
         build_all(st, chat, force=True)
         return
+    if low in ("урок", "/lesson", "новый урок"):
+        send(chat, "⏳ Собираю урок по следующей теме, это 3–5 минут…")
+        make_lesson(st, chat)
+        return
     if low in ("сброс", "/reset", "отмена", "/cancel"):
         st["batch"] = _empty_batch()
         st["pending"] = []
@@ -680,6 +702,9 @@ def handle_message(st, msg):
         return
     if low in ("кадры", "новые кадры", "/frames"):
         d = _find_draft(st)
+        if d and d.get("kind") == "lesson":
+            send(chat, "У урока нет стоковых кадров. Нужен другой урок — нажми «🔁 Другой урок» под превью.")
+            return
         if not d or d.get("media"):
             send(chat, "Новые кадры подбираю только для черновика без своих клипов. "
                        "Ролик из очереди сначала верни: «убрать N».")
@@ -698,6 +723,9 @@ def handle_message(st, msg):
         d = _find_draft(st)
         if not d:
             send(chat, "Нет черновика. Ролик из очереди сначала верни: «убрать N».")
+            return
+        if d.get("kind") == "lesson":
+            send(chat, "Для урока обложка — первый кадр ролика, отдельно её не рисую.")
             return
         d["cover_seed"] = cover_art.new_seed()
         d.pop("cover_off", None)
@@ -810,7 +838,11 @@ def handle_callback(st, cq):
         enqueue(st, chat, d)
     elif action == "del":
         _drop_draft(st, d)
-        send(chat, f"Черновик «День {d['day']}» удалён.")
+        send(chat, f"Черновик «{label(d)}» удалён.")
+    elif action == "redo" and d.get("kind") == "lesson":
+        _drop_draft(st, d)
+        send(chat, "Собираю другой урок, следующий по списку тем…")
+        make_lesson(st, chat)
     elif action == "redo":
         d.pop("hook_override", None)
         send(chat, f"Переписываю тексты «День {d['day']}»…")
@@ -819,6 +851,80 @@ def handle_callback(st, cq):
             send_preview(chat, d)
         except Exception as e:
             send(chat, f"🔴 Не получилось: {str(e)[:300]}")
+
+
+# ── авто-уроки (tamra/lessons.py) ──────────────────────────────────────────
+#
+# В дни уроков (TAMRA_LESSON_DAYS, по умолчанию пн, ср, пт, вс) в TAMRA_LESSON_HOUR (10:00)
+# бот сам собирает шортс по следующей теме и присылает превью. На YouTube урок уходит только
+# после «✅ В очередь» — в общий слот публикаций (по одному ролику в день).
+# Выключить: TAMRA_LESSONS=off. Команда «урок» — собрать следующий прямо сейчас.
+
+def _lesson_buttons(draft_id):
+    return {"inline_keyboard": [[
+        {"text": "✅ В очередь", "callback_data": f"q:{draft_id}"},
+        {"text": "🔁 Другой урок", "callback_data": f"redo:{draft_id}"},
+        {"text": "❌ Удалить", "callback_data": f"del:{draft_id}"},
+    ]]}
+
+
+def make_lesson(st, chat):
+    """Собирает следующий урок по кругу тем и присылает превью. True — получилось."""
+    from tamra import lessons
+    ls = st["lessons"]
+    draft_id = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S_") + uuid.uuid4().hex[:4]
+    workdir = os.path.join(WORK, draft_id)
+    cursor = dict(ls["cursor"])
+    try:
+        video, script, texts = lessons.make(cursor, workdir)
+    except Exception as e:
+        print(f"[TAMRA] Урок не собрался: {e}")
+        ls["cursor"] = cursor  # тема с ошибкой пропускается, иначе застряли бы на ней
+        send(chat, f"🔴 Не получилось собрать урок: {str(e)[:300]}")
+        return False
+    ls["cursor"] = cursor
+    caption = (f"🎓 {lesson_topics_label(script)}\nТема: {script['topic']}\n"
+               f"YouTube: {texts['title']}")[:1024]
+    with open(video, "rb") as f:
+        res = api("sendVideo", chat_id=chat, supports_streaming=True, width=1080, height=1920,
+                  caption=caption, reply_markup=_lesson_buttons(draft_id),
+                  files={"video": ("tamra_lesson.mp4", f, "video/mp4")})
+    if not res.get("ok"):
+        send(chat, f"Не смогла прислать урок: {res.get('description')}")
+        return False
+    fid = res["result"]["video"]["file_id"]
+    st["drafts"].append({"id": draft_id, "kind": "lesson", "day": None, "texts": texts,
+                         "video_file_id": fid, "media": [], "notes": [],
+                         "lesson": {k: script[k] for k in ("rubric", "subject", "topic")}})
+    send(chat, "Подпись (для копирования):\n\n" + writer.full_caption(texts))
+    return True
+
+
+def lesson_topics_label(script):
+    from tamra import lesson_topics
+    return f"{lesson_topics.RUBRICS[script['rubric']]} · {script['teacher']} · {script['subject_title']}"
+
+
+def maybe_make_lesson(st):
+    if os.getenv("TAMRA_LESSONS", "on").lower() in ("off", "0", "false", "no"):
+        return
+    chat = os.getenv("TAMRA_TG_CHAT_ID", "").strip() or st.get("owner")
+    if not chat:
+        return
+    now = datetime.now(_tz())
+    days = {int(x) for x in os.getenv("TAMRA_LESSON_DAYS", "0,2,4,6").split(",") if x.strip()}
+    if now.weekday() not in days or now.hour < int(os.getenv("TAMRA_LESSON_HOUR", "10")):
+        return
+    ls = st["lessons"]
+    today = now.date().isoformat()
+    if ls.get("last_date") == today:
+        return
+    # не копим: если два урока ещё ждут решения, новый не делаем
+    if sum(1 for d in st["drafts"] if d.get("kind") == "lesson") >= 2:
+        return
+    ls["last_date"] = today  # одна попытка в день: ошибка не должна жечь квоту каждые 20 секунд
+    save_state(st)
+    make_lesson(st, chat)
 
 
 def build_all(st, chat, force=False):
@@ -873,6 +979,8 @@ def poll_once():
     api("getUpdates", offset=st["offset"], timeout=0, limit=1)
     maybe_autobuild(st)
     save_state(st)
+    maybe_make_lesson(st)
+    save_state(st)
     publish_due(st)
     save_state(st)
 
@@ -886,6 +994,7 @@ def poll_loop():
                       allowed_updates=["message", "callback_query"])
             process(st, res.get("result", []))
             maybe_autobuild(st)
+            maybe_make_lesson(st)
             publish_due(st)
             save_state(st)
         except Exception as e:

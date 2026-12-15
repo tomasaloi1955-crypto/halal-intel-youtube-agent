@@ -32,6 +32,11 @@ jobs:
       - name: Установить ffmpeg
         run: sudo apt-get update && sudo apt-get install -y ffmpeg
 
+      - name: Шрифты для уроков (Nunito, как на сайте школы, и арабский Noto Naskh)
+        run: |
+          curl -fsSL -o brand/fonts/Nunito.ttf "https://github.com/google/fonts/raw/main/ofl/nunito/Nunito%5Bwght%5D.ttf" || echo "Nunito не скачался — будет Manrope"
+          curl -fsSL -o brand/fonts/NotoNaskhArabic.ttf "https://github.com/google/fonts/raw/main/ofl/notonaskharabic/NotoNaskhArabic%5Bwght%5D.ttf" || echo "арабский шрифт не скачался"
+
       - name: Установить зависимости
         run: |
           pip install requests python-dotenv Pillow==10.4.0 google-generativeai==0.7.2 \
@@ -44,6 +49,13 @@ jobs:
           TAMRA_TG_TOKEN: ${{ secrets.TAMRA_TG_TOKEN }}
           TAMRA_TG_CHAT_ID: ${{ secrets.TAMRA_TG_CHAT_ID }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          # голос уроков-шортсов (Gemini TTS, Sulafat): свой платный ключ, если задан;
+          # иначе берётся TAMRA_GEMINI_API_KEY, потом GEMINI_API_KEY (см. tamra/lessons.py)
+          GEMINI_TTS_API_KEY: ${{ secrets.GEMINI_TTS_API_KEY }}
+          # авто-уроки: пн, ср, пт, вс в 10:00 по Алматы превью в Telegram, на YouTube — после «✅ В очередь»
+          TAMRA_LESSONS: "on"
+          TAMRA_LESSON_DAYS: "0,2,4,6"
+          TAMRA_LESSON_HOUR: "10"
           # отдельный ключ Gemini для обложек («Nano Banana»); нет — берётся GEMINI_API_KEY
           TAMRA_GEMINI_API_KEY: ${{ secrets.TAMRA_GEMINI_API_KEY }}
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
