@@ -85,7 +85,9 @@ def _prompt(rubric, subject, topic, teacher):
 
 Правила:
 - Говори просто, тепло, на «ты», как с ребёнком 7–11 лет. Фраза — до 16 слов.
-- Вся середина вместе — 35–45 секунд речи (примерно 90–120 слов).
+- Вся середина вместе — 30–40 секунд речи (примерно 75–100 слов), чтобы ролик с началом
+  и концом уложился в минуту.
+- Школу в середине не упоминай: о ней скажут в конце.
 - Цифры в say пиши словами так, как их надо произнести («семь умножить на восемь»),
   а на экране (show) — цифрами («7 × 8 = 56»). Дроби на экране — через слэш: 3/4.
 - Никаких цитат Корана и хадисов, никаких слов «аят», «сура», «хадис». Ничего, что
@@ -108,9 +110,13 @@ def _prompt(rubric, subject, topic, teacher):
 Если в ролике нет вычислений — пустой список.
 """
     if rubric == "puzzle":
-        task = """Это задачка: 1–2 сцены — условие (big или list), потом сцена question
+        task = """Это задачка для 2–4 класса, которую интересно решить взрослому вместе с ребёнком:
+в ней 2–3 действия вычислений и числовой ответ (не «одна четвёртая» с ходу, а настоящая
+задача: сколько всего, сколько осталось, на сколько больше, сколько каждому).
+1–2 сцены — условие (big или list с числами), потом сцена question
 («Как думаешь, ...? Пиши ответ в комментариях!»), потом answer с ответом и 1–2 сцены
-с коротким решением (formula). Ответ обязательно проверь в check."""
+с решением по шагам (formula, каждое действие — отдельной формулой «a + b = c»).
+В check — каждое действие решения и итоговый ответ."""
     elif rubric == "parents":
         task = f"""Это ролик для родителей (обращайся на «вы», говорит учительница {name}).
 Объясни тему просто и честно, только по фактам ниже, ничего не выдумывай: никаких цифр,
@@ -243,7 +249,7 @@ def _clean(text, limit):
     return EMOJI.sub("", str(text or "")).strip()[:limit]
 
 
-def _validate(raw):
+def _validate(raw, rubric=""):
     """Приводит ответ нейросети к нужному виду. Плохой ответ → ValueError."""
     scenes = []
     for sc in raw.get("scenes") or []:
@@ -273,8 +279,12 @@ def _validate(raw):
         scenes.append({"say": say, "show": s})
     if len(scenes) < 4:
         raise ValueError(f"мало сцен: {len(scenes)}")
+    types = [x["show"]["type"] for x in scenes]
+    if rubric == "puzzle" and ("question" not in types or "answer" not in types
+                               or len(raw.get("check") or []) < 2):
+        raise ValueError("в задачке нужны вопрос, ответ и хотя бы два действия в check")
     words = sum(len(s["say"].split()) for s in scenes)
-    if words > 170:
+    if words > 125:
         raise ValueError(f"слишком длинно: {words} слов")
     all_text = json.dumps(scenes, ensure_ascii=False)
     if FORBIDDEN.search(all_text):
@@ -309,7 +319,7 @@ def write_script(rubric, subject, topic, attempts=3):
             time.sleep(5)
             continue
         try:
-            script = _validate(raw)
+            script = _validate(raw, rubric)
         except ValueError as e:
             last = str(e)
             print(f"[LESSON] сценарий отклонён: {last}")
