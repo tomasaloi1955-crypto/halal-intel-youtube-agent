@@ -286,6 +286,7 @@ def run_news_promo(publish=True):
         alert_fail("ИИ-новости + кейс — генерация сценария", ordered[0]["title"][:60])
         return None
     slug = slugify("np_" + (content.get("title_shorts") or ordered[0]["title"]))
+    os.makedirs(OUTPUT_DIR, exist_ok=True)
 
     # Скриншот настоящего заголовка — для доверия: «это не я придумала».
     try:
