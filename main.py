@@ -265,10 +265,12 @@ def run_news_promo(publish=True):
     bad = re.compile(
         r"(?<![а-яё])(?:уязвим|взлом|хакер|утечк|закрыт[а-яё]* ключ|суд(?:а|е|ом|ы|ах)?\b|"
         r"иск(?:а|е|ом|и)?\b|уволь|увольн|сокращени[ея] штат|скандал|погиб|смерт|войн|"
-        r"видеоигр|игр(?:а|у|ы|е|ой)\b|игров|музык|песн|певиц|певец|трек(?:а|и|ов)?\b)|"
+        r"видеоигр|игр(?:а|у|ы|е|ой)\b|игров|музык|песн|певиц|певец|трек(?:а|и|ов)?\b|"
+        r"обман|жульн|сжульнич|списыв|мошен|диплом)|"
         r"cyberpunk|hdcp|lyria|suno|"
         r"\b(?:hack|breach|vulnerab|exploit|leak|lawsuit|sue[sd]?|layoff|"
-        r"fired|scandal|dead|death|war|election|game[s]?|gaming|music|song[s]?|singer)\b", re.I)
+        r"fired|scandal|dead|death|war|election|game[s]?|gaming|music|song[s]?|singer|"
+        r"cheat\w*|fraud|scam\w*|diploma)\b", re.I)
     # Рубрика про ИИ: в ленты попадают и просто техно-новости (спутники, смартфоны).
     ai = re.compile(
         r"(?<![а-яё])(?:ии(?![а-яё])|нейросет|искусственн[а-яё]* интеллект|чат-?бот|"
