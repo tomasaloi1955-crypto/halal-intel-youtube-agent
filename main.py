@@ -268,8 +268,17 @@ def run_news_promo(publish=True):
         r"видеоигр|игр(?:а|у|ы|е|ой)\b|игров)|cyberpunk|hdcp|"
         r"\b(?:hack|breach|vulnerab|exploit|leak|lawsuit|sue[sd]?|layoff|"
         r"fired|scandal|dead|death|war|election|game[s]?|gaming)\b", re.I)
+    # Рубрика про ИИ: в ленты попадают и просто техно-новости (спутники, смартфоны).
+    ai = re.compile(
+        r"(?<![а-яё])(?:ии(?![а-яё])|нейросет|искусственн[а-яё]* интеллект|чат-?бот|"
+        r"ии-агент|языков[а-яё]* модел|генеративн)|\b(?:ai|llm|gpt|chatgpt|openai|"
+        r"anthropic|claude|gemini|deepmind|copilot|mistral|deepseek|qwen|llama|grok|"
+        r"neural|machine learning)\b", re.I)
     clean = [a for a in pool if not bad.search(a["title"] + " " + a.get("summary", "")[:300])]
-    if len(clean) >= 2:
+    on_topic = [a for a in clean if ai.search(a["title"] + " " + a.get("summary", "")[:300])]
+    if len(on_topic) >= 2:
+        pool = on_topic
+    elif len(clean) >= 2:
         pool = clean
     # Порядок: сначала самая интересная по мнению ИИ, потом остальные свежие.
     first = pick_most_interesting(pool)
