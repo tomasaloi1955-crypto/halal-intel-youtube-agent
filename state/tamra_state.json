@@ -1,5 +1,5 @@
 {
-  "offset": 30003282,
+  "offset": 30003283,
   "owner": "970882173",
   "day": 7,
   "batch": {
@@ -70,7 +70,9 @@
     7698438,
     27385370
   ],
-  "drafts": [
+  "drafts": [],
+  "pending": [],
+  "queue": [
     {
       "id": "20261216_063316_bbd7",
       "kind": "lesson",
@@ -100,8 +102,6 @@
       }
     }
   ],
-  "pending": [],
-  "queue": [],
   "publish_hour": 19,
   "last_publish_date": "2026-11-12",
   "last_fail_notice": "2026-10-19",
