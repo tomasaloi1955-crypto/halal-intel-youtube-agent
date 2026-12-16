@@ -1,4 +1,6 @@
-# publish.py — публикация готового ролика Tamra School в Instagram Reels, YouTube Shorts и TikTok.
+# publish.py — публикация готового ролика Tamra School в Instagram Reels, YouTube Shorts, Threads,
+# TikTok и Telegram-канал. Instagram, Threads и TikTok удобнее подключать из чата с ботом
+# (команды «инста», «тредс», «тикток», см. tamra/socials.py); ниже — прежний способ через секреты.
 #
 # У Tamra School свои аккаунты, поэтому и ключи свои (префикс TAMRA_), отдельно от канала
 # «Халяль Интеллидженс». Площадка без ключей просто пропускается — остальные публикуются.
@@ -149,14 +151,43 @@ def telegram_channel(video_path, caption, channel):
     return "опубликовано"
 
 
-def publish_all(video_path, texts, caption, yt_token=None, thumb=None, tg_channel=None):
-    """Публикует во все настроенные площадки. Возвращает {площадка: строка-итог для Telegram}."""
+def _threads_text(texts, caption):
+    from tamra import socials
+    text = socials.threads_text(texts, caption)
+    if ai_label():  # в Threads нет поля-метки: строка в тексте, как в Instagram
+        text = text[:500 - len(AI_NOTE) - 2].rstrip() + "\n" + AI_NOTE
+    return text
+
+
+def publish_all(video_path, texts, caption, yt_token=None, thumb=None, tg_channel=None, st=None):
+    """Публикует во все настроенные площадки. Возвращает {площадка: строка-итог для Telegram}.
+    st — состояние бота: в нём ключи Instagram/Threads/TikTok, подключённые из чата (tamra/socials.py)."""
+    from tamra import socials
     tags = texts.get("hashtags", [])
+    ig = socials.get(st, "ig") if st else None
+    th = socials.get(st, "threads") if st else None
+    if st:
+        socials.tiktok_seed(st)
+    public = {}  # одна временная ссылка на ролик для Instagram и Threads
+
+    def url():
+        if "url" not in public:
+            public["file"] = socials.PublicFile(video_path)
+            public["url"] = public["file"].__enter__()
+        return public["url"]
+
+    def instagram():
+        ig_caption = _with_ai_note(caption, 2200)
+        if ig:
+            return socials.instagram_reel_by_url(ig, url(), ig_caption)
+        return instagram_reel(video_path, ig_caption)  # ключи из секретов (старый способ)
+
     jobs = [
-        ("Instagram", lambda: instagram_reel(video_path, _with_ai_note(caption, 2200)),
-         lambda r: "опубликовано"),
+        ("Instagram", instagram, lambda r: "опубликовано"),
         ("YouTube", lambda: youtube_short(video_path, texts["title"], caption, tags, yt_token, thumb),
          lambda r: f"https://youtube.com/shorts/{r}"),
+        ("Threads", lambda: th and socials.threads_video(th, url(), _threads_text(texts, caption)),
+         lambda r: "опубликовано"),
         ("TikTok", lambda: tiktok(video_path, caption),
          lambda r: ("опубликовано" if _env("TAMRA_TIKTOK_DIRECT_POST").lower() in ("1", "true", "yes")
                     else "в черновиках — открой TikTok и нажми «Опубликовать»")),
@@ -164,12 +195,18 @@ def publish_all(video_path, texts, caption, yt_token=None, thumb=None, tg_channe
          lambda r: r if r.startswith("http") else "опубликовано"),
     ]
     results = {}
-    for name, run, ok in jobs:
-        try:
-            r = run()
-            results[name] = ("✅ " + ok(r)) if r else "⏭ не настроено (нет ключей)"
-        except Exception as e:
-            detail = getattr(getattr(e, "response", None), "text", "") or ""
-            print(f"[TAMRA] {name}: {e} {detail[:300]}")
-            results[name] = f"🔴 ошибка: {str(e)[:150]}"
+    try:
+        for name, run, ok in jobs:
+            try:
+                r = run()
+                results[name] = ("✅ " + ok(r)) if r else "⏭ не настроено (нет ключей)"
+            except Exception as e:
+                detail = getattr(getattr(e, "response", None), "text", "") or ""
+                print(f"[TAMRA] {name}: {e} {detail[:300]}")
+                results[name] = f"🔴 ошибка: {str(e)[:150]}"
+    finally:
+        if "file" in public:
+            public["file"].__exit__(None, None, None)
+        if st:
+            socials.tiktok_store(st)
     return results

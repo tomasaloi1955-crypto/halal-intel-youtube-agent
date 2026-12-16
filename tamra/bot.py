@@ -44,7 +44,7 @@ from dotenv import load_dotenv
 load_dotenv()
 
 from paths import dpath  # noqa: E402
-from tamra import montage, writer, stock, scripts, yt_auth, faces, rawcut, cover_art  # noqa: E402
+from tamra import montage, writer, stock, scripts, yt_auth, faces, rawcut, cover_art, socials  # noqa: E402
 
 TOKEN = os.getenv("TAMRA_TG_TOKEN", "")
 STATE_FILE = dpath("tamra_state.json")
@@ -73,6 +73,9 @@ HELP = (
     "• очередь — что и когда выйдет\n"
     "• ютуб — подключить YouTube-канал с телефона\n"
     "• канал — подключить Telegram-канал (ролики будут выходить и туда)\n"
+    "• реклама — прислать готовый рекламный ролик: он уйдёт на все площадки после «✅ В очередь»\n"
+    "• инста, тредс, тикток — подключить Instagram, Threads, TikTok\n"
+    "• площадки — что подключено\n"
     "• сейчас — опубликовать следующий ролик из очереди немедленно\n"
     "• убрать 5 — убрать «День 5» из очереди\n"
     "• время 20 — публиковать в 20:00\n"
@@ -282,8 +285,8 @@ def _fallback_media(spec, srcdir):
 def render(draft):
     """Собирает видео черновика (или берёт уже собранное). Возвращает (mp4, обложка)."""
     workdir = os.path.join(WORK, draft["id"])
-    if draft.get("kind") == "lesson":  # урок собран при создании и лежит в Telegram
-        out = os.path.join(workdir, "lesson.mp4")
+    if draft.get("kind") in ("lesson", "ad"):  # готовый ролик, лежит в Telegram
+        out = os.path.join(workdir, f"{draft['kind']}.mp4")
         if not os.path.exists(out):
             download(draft["video_file_id"], out)
         return out, None
@@ -348,6 +351,8 @@ def _buttons(draft_id):
 
 
 def send_preview(chat, draft):
+    if draft.get("kind") in ("lesson", "ad"):
+        return send_ready_preview(chat, draft)
     video, cover = render(draft)
     t = draft["texts"]
     with open(cover, "rb") as f:
@@ -452,11 +457,13 @@ def label(d):
     """Как называть ролик в сообщениях: «День 7» или «Урок: Таблица на 9»."""
     if d.get("kind") == "lesson":
         return f"Урок: {d['texts']['hook']}"
+    if d.get("kind") == "ad":
+        return f"Реклама: {d['texts']['hook']}"
     return f"День {d['day']}"
 
 
 def _queue_name(d):
-    return label(d) if d.get("kind") == "lesson" else f"День {d['day']}: {d['texts']['hook']}"
+    return label(d) if d.get("kind") in ("lesson", "ad") else f"День {d['day']}: {d['texts']['hook']}"
 
 
 def queue_text(st):
@@ -472,7 +479,10 @@ def enqueue(st, chat, d):
     st["drafts"] = [x for x in st["drafts"] if x["id"] != d["id"]]
     st["queue"].append(d)
     st["queue"].sort(key=lambda x: x.get("day") or 10 ** 6)  # уроки — после «Дней», по порядку одобрения
-    dt = _slot_dates(st, len(st["queue"]))[st["queue"].index(d)]
+    dates = _slot_dates(st, len(st["queue"]))
+    for x, day in zip(st["queue"], dates):
+        x["slot"] = day.isoformat()  # день выхода: пропущенный слот бот догонит в следующую смену
+    dt = dates[st["queue"].index(d)]
     send(chat, f"✅ «{label(d)}» в очереди — выйдет {_fmt_date(dt)} в {st['publish_hour']}:00.\n\n"
                + queue_text(st))
 
@@ -488,7 +498,7 @@ def publish_item(st, chat, d):
         video, cover = render(d)
         results = publish_all(video, d["texts"], writer.full_caption(d["texts"]),
                               yt_token=yt_auth.token_json(st), thumb=cover,
-                              tg_channel=st.get("tg_channel"))
+                              tg_channel=st.get("tg_channel"), st=st)
     except Exception as e:
         st["queue"].insert(0, d)
         send(chat, f"🔴 «{label(d)}» не опубликован: {str(e)[:300]}. Остаётся в очереди.")
@@ -517,7 +527,14 @@ def publish_due(st):
     chat = os.getenv("TAMRA_TG_CHAT_ID", "").strip() or st.get("owner")
     now = datetime.now(_tz())
     today = now.date().isoformat()
-    if (chat and st["queue"] and now.hour >= st["publish_hour"]
+    if chat and st.get("meta_refresh_check") != today:
+        st["meta_refresh_check"] = today
+        problems = socials.refresh_meta(st)
+        if problems:
+            send(chat, "⚠️ " + "\n".join(problems) + "\nЕсли повторится — подключи заново: «инста» или «тредс».")
+    # смены GitHub идут неровно: если в 19:00 бот не работал, ролик выходит в первую же смену после
+    missed = bool(st["queue"]) and (st["queue"][0].get("slot") or today) < today
+    if (chat and st["queue"] and (now.hour >= st["publish_hour"] or missed)
             and st.get("last_publish_date") != today
             and time.time() >= st.get("next_publish_try", 0)):
         if publish_item(st, chat, st["queue"][0]):
@@ -596,6 +613,11 @@ def handle_message(st, msg):
             send(chat, f"Файл {size // (1024 * 1024)} МБ — боту доступно до 20 МБ, этот не взяла. "
                        "Пришли его сжатым (при отправке выбери качество 480p/720p) или обрежь покороче. "
                        "Или напиши «готово» — соберу на стоковых кадрах.")
+            return
+        if kind == "video" and (st.get("await_ad") or low.startswith("реклама")):
+            st.pop("await_ad", None)
+            body = text[len("реклама"):].lstrip(" :—-\n") if low.startswith("реклама") else text
+            make_ad_draft(st, chat, fid, ext, body)
             return
         if kind == "voice":
             if b["voice"]:
@@ -797,6 +819,8 @@ def handle_message(st, msg):
             st["day"] = n
             send(chat, f"Следующий ролик будет «День {n}».")
         return
+    if handle_social_command(st, chat, msg, text, low):
+        return
     for prefix, key, field in (("хук:", "hook", "hook_override"), ("подпись:", "caption", "caption_override")):
         if low.startswith(prefix):
             value = text[len(prefix):].strip()
@@ -820,6 +844,177 @@ def handle_message(st, msg):
     b["notes"].append(text)
     b["updated"] = msg.get("date", time.time())
     send(chat, "📝 Заметку учту в хуке и подписи.")
+
+
+# ── реклама и площадки ─────────────────────────────────────────────────────
+#
+# «реклама» + готовый ролик (или ролик с подписью «реклама …») → черновик без монтажа.
+# Превью с кнопками; после «✅ В очередь» ролик выходит в общий слот на все подключённые
+# площадки: YouTube, Instagram, Threads, TikTok, Telegram-канал.
+
+AD_DEFAULT = {
+    "hook": "Ребёнок плачет над домашкой? Это не лень",
+    "title": "Ребёнок плачет над домашкой? Это не лень | Tamra School",
+    "caption": ("Ему просто нужен учитель, который объяснит ещё раз. Терпеливо.\n"
+                "В онлайн-школе Tamra ребёнка ждут учителя Хадижа, Марьям и другие: объясняют "
+                "спокойно, столько раз, сколько нужно, в любое время дня.\n"
+                "С дошкольного возраста до 11 класса: вместо школы или чтобы подтянуть предметы.\n"
+                "Первая неделя бесплатно, ссылка в профиле."),
+    "hashtags": ["#tamraschool", "#tamra", "#онлайншкола", "#домашка", "#учеба", "#мамы", "#репетитор"],
+    "subtitles": [],
+}
+
+AD_HOWTO = (
+    "Пришли готовый рекламный ролик (видео до 20 МБ). Подпись к нему — текст поста: "
+    "первая строка станет заголовком, остальное — подписью. Без подписи возьму текст рекламы "
+    "«Ребёнок плачет над домашкой?».\n\n"
+    "После превью нажми «✅ В очередь» — ролик выйдет в ближайший слот на всех подключённых "
+    "площадках. Что подключено — «площадки»."
+)
+
+
+def _ad_buttons(draft_id):
+    return {"inline_keyboard": [[
+        {"text": "✅ В очередь", "callback_data": f"q:{draft_id}"},
+        {"text": "❌ Удалить", "callback_data": f"del:{draft_id}"},
+    ]]}
+
+
+def _ad_texts(body):
+    t = json.loads(json.dumps(AD_DEFAULT))
+    lines = [x.strip() for x in (body or "").strip().splitlines() if x.strip()]
+    if lines:
+        t["hook"] = lines[0][:100]
+        t["title"] = f"{lines[0][:80]} | Tamra School"
+        rest = [x for x in lines[1:] if not x.startswith("#")]
+        tags = [w for x in lines for w in x.split() if w.startswith("#")]
+        t["caption"] = "\n".join(rest) if rest else lines[0]
+        if tags:
+            t["hashtags"] = tags[:15]
+    return t
+
+
+def make_ad_draft(st, chat, file_id, ext, body):
+    draft_id = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S_") + uuid.uuid4().hex[:4]
+    workdir = os.path.join(WORK, draft_id)
+    send(chat, "⏳ Беру рекламный ролик…")
+    try:
+        src = download(file_id, os.path.join(workdir, f"src.{ext}"))
+        out = os.path.join(workdir, "ad.mp4")
+        if ext != "mp4":
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-c:v", "libx264",
+                            "-c:a", "aac", "-movflags", "+faststart", out], check=True)
+        else:
+            shutil.copy(src, out)
+        texts = _ad_texts(body)
+        with open(out, "rb") as f:  # заново как видео: файл-документ Telegram не покажет плеером
+            res = api("sendVideo", chat_id=chat, supports_streaming=True,
+                      caption=f"📣 Реклама\nЗаголовок: {texts['hook']}"[:1024],
+                      reply_markup=_ad_buttons(draft_id),
+                      files={"video": ("tamra_ad.mp4", f, "video/mp4")})
+        if not res.get("ok"):
+            raise RuntimeError(res.get("description") or "Telegram не принял видео")
+    except Exception as e:
+        print(f"[TAMRA] Реклама не принята: {e}")
+        send(chat, f"🔴 Не получилось взять ролик: {str(e)[:300]}")
+        return
+    st["drafts"].append({"id": draft_id, "kind": "ad", "day": None, "texts": texts,
+                         "video_file_id": res["result"]["video"]["file_id"], "media": [], "notes": []})
+    send(chat, "Подпись (для копирования):\n\n" + writer.full_caption(texts)
+         + "\n\nПоменять: «хук: …» или «подпись: …».\n\n" + socials.status_text(st))
+
+
+def send_ready_preview(chat, draft):
+    """Превью готового ролика (урок или реклама) — по file_id, без пересборки."""
+    t = draft["texts"]
+    if draft["kind"] == "ad":
+        caption, kb = f"📣 Реклама\nЗаголовок: {t['hook']}", _ad_buttons(draft["id"])
+    else:
+        caption, kb = f"🎓 Урок\nYouTube: {t['title']}", _lesson_buttons(draft["id"])
+    res = api("sendVideo", chat_id=chat, video=draft["video_file_id"], supports_streaming=True,
+              caption=caption[:1024], reply_markup=kb)
+    if not res.get("ok"):
+        send(chat, f"Не смогла прислать видео: {res.get('description')}")
+    send(chat, "Подпись (для копирования):\n\n" + writer.full_caption(t))
+
+
+INSTA_HOWTO = (
+    "Подключаем Instagram школы. Нужен профессиональный аккаунт (бизнес или автор).\n\n"
+    "1️⃣ developers.facebook.com → твоё приложение → «Варианты использования» → "
+    "«Управление сообщениями и контентом в Instagram» (API с входом через Instagram).\n"
+    "2️⃣ «Создать ключ доступа» → «Добавить аккаунт» → войди в Instagram школы → «Создать ключ».\n"
+    "3️⃣ Скопируй ключ и пришли мне: инста ключ\n\n"
+    "Сообщение с ключом я сразу удалю из чата. Ключ живёт 60 дней, продлеваю его сама."
+)
+
+THREADS_HOWTO = (
+    "Подключаем Threads школы.\n\n"
+    "1️⃣ developers.facebook.com → твоё приложение → «Варианты использования» → «Доступ к API Threads» "
+    "→ разрешения threads_basic и threads_content_publish.\n"
+    "2️⃣ «Роли приложения» → добавь Threads-аккаунт школы тестировщиком и прими приглашение "
+    "в Threads: Настройки → Аккаунт → Сайты.\n"
+    "3️⃣ «Генератор ключей пользователя» → ключ для аккаунта школы.\n"
+    "4️⃣ Пришли мне: тредс ключ\n\n"
+    "Сообщение с ключом я сразу удалю. Продлеваю ключ сама."
+)
+
+
+def handle_social_command(st, chat, msg, text, low):
+    """Команды «реклама», «площадки», «инста», «тредс», «тикток». True — команда обработана."""
+    if low in ("реклама", "/ad", "реклама новая"):
+        st["await_ad"] = True
+        send(chat, AD_HOWTO)
+        return True
+    if low in ("площадки", "/platforms", "соцсети"):
+        send(chat, socials.status_text(st))
+        return True
+    for word, key, howto, connect, name in (
+            ("инста", "ig", INSTA_HOWTO, socials.connect_instagram, "Instagram"),
+            ("тредс", "threads", THREADS_HOWTO, socials.connect_threads, "Threads")):
+        if low == word:
+            send(chat, howto)
+            return True
+        if low in (f"{word} выкл", f"{word} отключить"):
+            socials.drop(st, key)
+            send(chat, f"{name} отключён — туда больше не публикую.")
+            return True
+        if low.startswith(word + " "):
+            token = text.split(None, 1)[1].strip()
+            api("deleteMessage", chat_id=chat, message_id=msg["message_id"])  # ключ не держим в чате
+            try:
+                who = connect(st, token)
+            except Exception as e:
+                send(chat, f"🔴 {name} не принял ключ: {str(e)[:250]}\nНапиши «{word}», чтобы посмотреть шаги.")
+                return True
+            send(chat, f"✅ {name} подключён: @{who}. Ролики из очереди будут выходить и туда.\n\n"
+                       + socials.status_text(st))
+            return True
+    if low in ("тикток", "tiktok", "/tiktok"):
+        try:
+            url = socials.tiktok_auth_url(st)
+        except Exception as e:
+            send(chat, f"🔴 Не получилось сделать ссылку: {str(e)[:200]}")
+            return True
+        send(chat, "Подключаем TikTok школы:\n\n"
+                   "1️⃣ Открой ссылку ниже и войди в TikTok школы.\n"
+                   "2️⃣ Нажми «Разрешить». Откроется страница GitHub — так и должно быть.\n"
+                   "3️⃣ Скопируй адрес этой страницы целиком и пришли мне сюда.\n\n"
+                   "Ролики будут приходить в черновики TikTok: там останется нажать «Опубликовать». "
+                   "Сразу публиковать TikTok разрешает только после проверки приложения.\n\n" + url)
+        return True
+    if low in ("тикток выкл", "тикток отключить"):
+        socials.drop(st, "tiktok")
+        send(chat, "TikTok отключён — туда больше не публикую.")
+        return True
+    if socials.TT_REDIRECT.lower() in low and ("code=" in low or "error=" in low):
+        try:
+            who = socials.tiktok_exchange(st, text)
+        except Exception as e:
+            send(chat, f"🔴 TikTok не подключился: {str(e)[:250]}\nНапиши «тикток» и пройди заново.")
+            return True
+        send(chat, f"✅ TikTok подключён: {who}.\n\n" + socials.status_text(st))
+        return True
+    return False
 
 
 def handle_callback(st, cq):

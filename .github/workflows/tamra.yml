@@ -82,6 +82,9 @@ jobs:
           TIKTOK_CLIENT_SECRET: ${{ secrets.TIKTOK_CLIENT_SECRET }}
           TAMRA_TIKTOK_ACCESS_TOKEN: ${{ secrets.TAMRA_TIKTOK_ACCESS_TOKEN }}
           TAMRA_TIKTOK_REFRESH_TOKEN: ${{ secrets.TAMRA_TIKTOK_REFRESH_TOKEN }}
+          # Instagram и Threads забирают ролик по ссылке: бот кладёт его на время в релиз
+          # «tamra-media» этого репозитория и сразу удаляет (tamra/socials.py)
+          GITHUB_TOKEN: ${{ github.token }}
         run: |
           if [ -z "$TAMRA_TG_TOKEN" ]; then echo "TAMRA_TG_TOKEN не задан — пропуск"; exit 0; fi
           git config user.name "tamra-bot"
