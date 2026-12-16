@@ -51,6 +51,8 @@ def send_preview_video(path, caption=""):
             )
         if not r.ok:
             print(f"[TG] Предпросмотр не отправлен: {r.status_code} {r.text[:200]}")
+        else:
+            print("[TG] Предпросмотр отправлен в чат уведомлений")
         return r.ok
     except Exception as e:
         print(f"[TG] Предпросмотр не отправлен: {e}")
