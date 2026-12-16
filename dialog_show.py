@@ -34,6 +34,9 @@ HOSTS = {
 DIALOG_SLOT = (76, 206, 568, 300)
 
 GAP = 0.18      # пауза между репликами, сек
+# стандартные голоса ElevenLabs (Adam, Antoni, Josh, Sarah) — запасной голос для Байта
+FALLBACK_VOICES = ["pNInz6obpgDQGcFmaJgB", "ErXwobaYiN019PkySvjV",
+                   "TxGEqnHWrfWFTfGW9XjX", "EXAVITQu4vr4xnSDxMaL"]
 BOB_STEP = 0.16  # как часто говорящий робот «кивает», сек
 
 
@@ -283,8 +286,25 @@ def voice_dialog(lines, slug):
     if not api_key:
         print("[DIALOG] Нет ELEVENLABS_API_KEY")
         return None, None
-    v2 = _second_voice(api_key, v1) or v1
     os.makedirs(OUTPUT_DIR, exist_ok=True)
+    v2 = _second_voice(api_key, v1)
+    if not v2:
+        # Ключ без права читать список голосов: пробуем стандартные голоса ElevenLabs
+        # по очереди на первой реплике Байта, берём первый, что ответил.
+        probe = next((l.get("say") for l in lines if l.get("who") == "bait"), "Привет")
+        for cand in FALLBACK_VOICES:
+            if cand == v1:
+                continue
+            try:
+                _tts(probe, cand, api_key, os.path.join(OUTPUT_DIR, f"{slug}_probe.mp3"))
+                v2 = cand
+                print(f"[DIALOG] Голос Байта: стандартный {cand}")
+                break
+            except Exception as e:
+                print(f"[DIALOG] Стандартный голос {cand} не подошёл: {e}")
+    if not v2:
+        print("[DIALOG] Второго голоса нет — оба робота говорят одним голосом")
+        v2 = v1
     parts, spans, t = [], [], 0.0
     gap = os.path.join(OUTPUT_DIR, f"{slug}_gap.wav")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
