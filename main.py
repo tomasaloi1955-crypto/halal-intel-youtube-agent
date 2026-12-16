@@ -14,7 +14,8 @@ from rss_parser import fetch_latest_news, mark_seen, fetch_article_text
 from ai_processor import (process_digest, process_automation, process_tool_review,
                           pick_most_interesting)
 from ai_shorts import (process_prompt_card, process_ai_trick, process_wow_news,
-                       process_verdict_short, process_news_promo)
+                       process_verdict_short, process_news_promo,
+                       process_news_dialog)
 from voice_gen import generate_voice, generate_voice_timed
 from video_maker import (make_video, create_thumbnail, make_brand_shorts,
                          next_episode_number)
@@ -110,6 +111,8 @@ def publish_brand_shorts(content, slug, publish=True, voice_path=None):
     из посимвольной разметки ElevenLabs — приём, на котором держится арабский канал."""
     if os.getenv("PREVIEW_ONLY", "").strip() in ("1", "true", "yes"):
         publish = False  # предпросмотр в облаке: никакой заливки, что бы ни вызвали
+    if content.get("format") == "dialog":
+        return _publish_dialog(content, slug, publish)
     scenes = content.get("scenes") or []
     if not scenes:
         log.error("Shorts: сценарий без сцен — нечего показывать в кадре")
@@ -142,6 +145,24 @@ def publish_brand_shorts(content, slug, publish=True, voice_path=None):
         alert_fail("Shorts — монтаж видео", content.get("title_shorts", "")[:60])
         return None
 
+    return _finish_shorts(content, slug, video, episode, publish)
+
+
+def _publish_dialog(content, slug, publish):
+    """Ролик-диалог «Бит и Байт» (dialog_show.py): две озвучки, анимированные кадры."""
+    from dialog_show import make_dialog_shorts
+    episode = next_episode_number()
+    log.info(f"Выпуск #{episode} — {content.get('rubric', '')} "
+             f"({len(content.get('lines') or [])} реплик)")
+    video = make_dialog_shorts(content, episode, slug)
+    if not video:
+        log.error("Диалог: озвучка или монтаж не удались")
+        alert_fail("Бит и Байт — сборка ролика", content.get("title_shorts", "")[:60])
+        return None
+    return _finish_shorts(content, slug, video, episode, publish)
+
+
+def _finish_shorts(content, slug, video, episode, publish):
     thumb = os.path.join(OUTPUT_DIR, f"{slug}_s_thumb.jpg")
     create_thumbnail(content.get("cover_text", ""), content.get("cover_subtitle", ""), thumb)
 
@@ -258,7 +279,8 @@ def run_news_promo(publish=True):
         txt = fetch_article_text(a["link"]) if "t.me/" not in a["link"] else ""
         cands.append({**a, "summary": txt} if txt and len(txt) > len(a.get("summary", "")) else a)
 
-    content = process_news_promo(cands)
+    fmt = (os.getenv("NEWS_FORMAT") or "dialog").strip().lower()
+    content = process_news_dialog(cands) if fmt == "dialog" else process_news_promo(cands)
     if not content:
         log.error("ИИ-новости + кейс: генерация сценария не удалась (часто это квота Gemini)")
         alert_fail("ИИ-новости + кейс — генерация сценария", ordered[0]["title"][:60])
@@ -268,7 +290,7 @@ def run_news_promo(publish=True):
     # Скриншот настоящего заголовка — для доверия: «это не я придумала».
     try:
         from headline_shot import shoot_headline
-        for i, sc in enumerate(content["scenes"]):
+        for i, sc in enumerate(content.get("scenes") or []):
             if sc.get("kind") == "headline" and sc.get("link"):
                 sc["shot"] = shoot_headline(sc["link"],
                                             os.path.join(OUTPUT_DIR, f"{slug}_hl{i}.png"),
@@ -290,7 +312,12 @@ def run_news_promo(publish=True):
             json.dump(content, f, ensure_ascii=False, indent=2)
 
     if not publish:
-        return publish_brand_shorts(content, slug, publish=False)
+        video = publish_brand_shorts(content, slug, publish=False)
+        if video and os.getenv("PREVIEW_TO_TELEGRAM", "").strip() == "1":
+            from telegram_notify import send_preview_video
+            send_preview_video(video, "👀 Предпросмотр, НЕ опубликован\n\n"
+                               + content.get("title_shorts", ""))
+        return video
     return _run_short("ИИ-новости + кейс", content.get("title_shorts", ""), content, slug)
 
 

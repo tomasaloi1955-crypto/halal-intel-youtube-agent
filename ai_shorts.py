@@ -448,3 +448,131 @@ def process_news_promo(articles):
     out["_second_link"] = second.get("link")
     out["_promo_id"] = promo["id"]
     return out
+
+
+# ── формат «Бит и Байт»: два робота обсуждают новости ИИ ────────────────────
+# Та же рубрика «ИИ-новости + кейс», но вместо одного диктора — диалог.
+# Бит любопытный и задаёт вопросы зрителя, Байт спокойно объясняет. Рисует и
+# озвучивает ролик dialog_show.py.
+
+DIALOG_RUBRIC = "Бит и Байт: новости ИИ"
+
+
+def process_news_dialog(articles):
+    from promo_bank import listing as promo_listing, by_id as promo_by_id, PROMOS, clip_path
+    arts = [a for a in (articles or []) if a.get("title")][:8]
+    if len(arts) < 2:
+        return None
+    news_list = "\n\n".join(
+        f"[{i}] Источник: {_source_name(a)}\nЗаголовок: {a['title']}\n{a.get('summary', '')[:900]}"
+        for i, a in enumerate(arts))
+
+    prompt = f"""{SYSTEM_BASE}
+Формат ролика: два робота-ведущих обсуждают новости ИИ, как два друга за столом.
+Бит (who="bit") — любопытный, немного наивный, задаёт вопросы, которые возникли бы
+у зрителя, шутит. Байт (who="bait") — спокойный, знает факты, объясняет простыми
+словами. Оба говорят на «ты» друг с другом, живо, разговорно, без канцелярита.
+Людей они не изображают: это роботы, и об этом можно пошутить.
+
+ШАГ 1. Выбери ГЛАВНУЮ (main) и ВТОРУЮ (second) новость — две разные темы.
+Бери новый инструмент, новую возможность, то, что можно применить в работе.
+НЕ бери: взломы, суды, увольнения, скандалы, смерти, политику, игры с насилием и 18+,
+новости о том, что ИИ-контент плох (кейс про автоматизацию с ними противоречит).
+ЦИФРЫ: каждое число бери из текста новости ДОСЛОВНО, с тем же названием показателя.
+Не округляй и не приписывай число другому тесту. Не выдумывай фактов.
+
+ШАГ 2. Выбери ОДИН кейс автора канала, ближе всего к главной новости. Факты кейса —
+ТОЛЬКО из описания ниже. Автора называй «автор канала» (женский род).
+Кейсы:
+{promo_listing()}
+
+Новости:
+{news_list}
+
+ШАГ 3. Напиши диалог из 10-13 реплик, каждая до 16 слов, всего 120-150 слов
+(это 50-60 секунд). Порядок:
+- hook: Бит цепляет главной новостью одной фразой (факт, не вопрос «знаешь ли ты»);
+- news1: 4-5 реплик про главную новость: что вышло, одна конкретная цифра, «а мне-то что?»;
+- promo: 1-2 реплики Байта — естественный мост от новости к кейсу автора канала
+  (например: «нас с тобой, кстати, тоже собирает агент автора канала...»), в конце
+  он говорит, что автор настроит такое и для бизнеса зрителя;
+- news2: 2-3 реплики про вторую новость, коротко;
+- cta: Бит задаёт зрителю ОДИН конкретный вопрос, Байт добавляет «А настроить такое —
+  пиши автору в Telegram».
+
+Верни ТОЛЬКО валидный JSON:
+{{
+  "main": номер главной новости,
+  "second": номер второй новости,
+  "promo_id": "id кейса",
+  "hook_text": "надпись на экране к началу, до 6 слов",
+  "main_headline_ru": "заголовок главной новости по-русски, до 12 слов",
+  "second_headline_ru": "заголовок второй новости по-русски, до 10 слов",
+  "promo_text": "надпись в окне кейса, до 7 слов",
+  "cta_text": "вопрос зрителю на экран, до 6 слов",
+  "lines": [{{"who": "bit|bait", "beat": "hook|news1|promo|news2|cta", "say": "реплика"}}],
+  "bg_queries": ["3 англ. запроса для фоновых фото — предметы и обстановка, БЕЗ людей"],
+  "title_shorts": "заголовок до 60 символов про главную новость",
+  "cover_text": "3-5 слов",
+  "cover_subtitle": "4-6 слов",
+  "tags": {NICHE_TAGS_JSON},
+  "description": "описание 100-150 слов. Первая строка — ❓ и тот же вопрос зрителю. Дальше обе новости по 1-2 предложения с названием источника. В конце: 'Хотите такую же автоматизацию — пишите {BRAND_HANDLE}. Полный разбор — в Telegram → {CHANNEL_LINK}.' и хэштеги: {NICHE_HASHTAGS}"
+}}"""
+    c = _call_gemini(prompt)
+    if not isinstance(c, dict) or not c.get("lines"):
+        return None
+
+    def _idx(v, default):
+        try:
+            v = int(v)
+            return v if 0 <= v < len(arts) else default
+        except Exception:
+            return default
+
+    mi = _idx(c.get("main"), 0)
+    si = _idx(c.get("second"), 1 if mi != 1 else 0)
+    if si == mi:
+        si = next(i for i in range(len(arts)) if i != mi)
+    main, second = arts[mi], arts[si]
+    promo = promo_by_id(c.get("promo_id")) or PROMOS[0]
+    clip = clip_path(promo)
+
+    boards = {
+        "hook": {"kind": "hook", "text": c.get("hook_text", "") or c.get("main_headline_ru", "")},
+        "news1": {"kind": "news", "label": "Новость дня", "source": _source_name(main),
+                  "text": c.get("main_headline_ru", "") or main["title"]},
+        "promo": {"kind": "promo", "name": promo["name"],
+                  "text": c.get("promo_text", "") or promo["screen"],
+                  "has_clip": bool(clip), "clip": clip},
+        "news2": {"kind": "news", "label": "И ещё новость", "source": _source_name(second),
+                  "text": c.get("second_headline_ru", "") or second["title"]},
+        "cta": {"kind": "cta", "text": c.get("cta_text", "")},
+    }
+    lines = []
+    for ln in c["lines"]:
+        say = (ln.get("say") or "").strip()
+        if not say:
+            continue
+        who = "bait" if ln.get("who") == "bait" else "bit"
+        beat = ln.get("beat") if ln.get("beat") in boards else "news1"
+        lines.append({"who": who, "beat": beat, "say": say, "board": dict(boards[beat])})
+    if len(lines) < 4:
+        return None
+
+    names = {"bit": "Бит", "bait": "Байт"}
+    script = "\n".join(f"{names[l['who']]}: {l['say']}" for l in lines)
+    return {
+        "format": "dialog",
+        "rubric": DIALOG_RUBRIC,
+        "lines": lines,
+        "shorts_script": script,
+        "title_shorts": (c.get("title_shorts") or "")[:100],
+        "cover_text": c.get("cover_text", ""),
+        "cover_subtitle": c.get("cover_subtitle", ""),
+        "tags": c.get("tags") or [],
+        "description": c.get("description", ""),
+        "bg_queries": c.get("bg_queries") or [],
+        "_main_link": main.get("link"),
+        "_second_link": second.get("link"),
+        "_promo_id": promo["id"],
+    }
