@@ -149,7 +149,7 @@ def publish_brand_shorts(content, slug, publish=True, voice_path=None):
 
 
 def _publish_dialog(content, slug, publish):
-    """Ролик-диалог «Бит и Байт» (dialog_show.py): две озвучки, анимированные кадры."""
+    """Ролик-диалог «Нура и Тимур» (dialog_show.py): две озвучки, анимированные кадры."""
     from dialog_show import make_dialog_shorts
     episode = next_episode_number()
     log.info(f"Выпуск #{episode} — {content.get('rubric', '')} "
@@ -157,7 +157,7 @@ def _publish_dialog(content, slug, publish):
     video = make_dialog_shorts(content, episode, slug)
     if not video:
         log.error("Диалог: озвучка или монтаж не удались")
-        alert_fail("Бит и Байт — сборка ролика", content.get("title_shorts", "")[:60])
+        alert_fail("Нура и Тимур — сборка ролика", content.get("title_shorts", "")[:60])
         return None
     return _finish_shorts(content, slug, video, episode, publish)
 
@@ -265,9 +265,10 @@ def run_news_promo(publish=True):
     bad = re.compile(
         r"(?<![а-яё])(?:уязвим|взлом|хакер|утечк|закрыт[а-яё]* ключ|суд(?:а|е|ом|ы|ах)?\b|"
         r"иск(?:а|е|ом|и)?\b|уволь|увольн|сокращени[ея] штат|скандал|погиб|смерт|войн|"
-        r"видеоигр|игр(?:а|у|ы|е|ой)\b|игров)|cyberpunk|hdcp|"
+        r"видеоигр|игр(?:а|у|ы|е|ой)\b|игров|музык|песн|певиц|певец|трек(?:а|и|ов)?\b)|"
+        r"cyberpunk|hdcp|lyria|suno|"
         r"\b(?:hack|breach|vulnerab|exploit|leak|lawsuit|sue[sd]?|layoff|"
-        r"fired|scandal|dead|death|war|election|game[s]?|gaming)\b", re.I)
+        r"fired|scandal|dead|death|war|election|game[s]?|gaming|music|song[s]?|singer)\b", re.I)
     # Рубрика про ИИ: в ленты попадают и просто техно-новости (спутники, смартфоны).
     ai = re.compile(
         r"(?<![а-яё])(?:ии(?![а-яё])|нейросет|искусственн[а-яё]* интеллект|чат-?бот|"

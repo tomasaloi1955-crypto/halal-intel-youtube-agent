@@ -1,16 +1,17 @@
-# dialog_show.py — формат «Бит и Байт»: два робота-ведущих обсуждают новости ИИ.
+# dialog_show.py — формат «Нура и Тимур»: два робота-ведущих за студийным столом
+# обсуждают одну новость ИИ.
 #
 # Зачем. Ролик, где один голос читает новость поверх карточки, смотрится как
-# слайд-шоу. Диалог держит внимание иначе: один робот задаёт вопрос, который
-# возник бы у зрителя, второй отвечает, и между ними есть характер и шутка.
+# слайд-шоу. Разговор держит внимание иначе: Нура рассказывает новость, Тимур
+# переспрашивает то, что спросил бы зритель, и оба отвечают друг другу.
 # Людей в кадре нет — правило канала, — поэтому ведущие нарисованные роботы.
 #
 # Как устроено:
-#   • каждая реплика озвучивается своим голосом ElevenLabs отдельно, поэтому
-#     длительность каждой реплики известна точно и кадры не нужно угадывать;
-#   • кадр реплики анимирован: говорящий робот покачивается, слова в облачке
-#     появляются по мере речи, слушающий робот притушен;
-#   • сверху висит «доска»: карточка новости, окно с записью экрана кейса
+#   • каждая реплика озвучивается своим голосом ElevenLabs отдельно (Нура — голос
+#     канала, Тимур — второй), поэтому длительность реплики известна точно;
+#   • картинка статичная: оба сидят за одним столом; у говорящего двигается рот,
+#     горит табличка с именем, а субтитры проявляются по мере речи;
+#   • сзади «экран» студии: карточка новости, окно с записью экрана кейса
 #     или вопрос зрителю — смотря о чём сейчас разговор.
 import os
 import subprocess
@@ -22,70 +23,69 @@ from shorts_frames import (W, H, GOLD, BLUE, WHITE, OFF_WHITE, MUTED, CARD_BG,
                            BRAND_AVATAR, font, _bg, _chrome, _pill, _wrap,
                            _card, _fit_lines)
 from voice_gen import clean_for_tts
+from studio_art import robot as draw_robot, desk as draw_desk
 
 OUTPUT_DIR = "output"
 
+# Ключи bit/bait остались с первой версии формата: bit — первый голос (голос
+# канала, женский) — это Нура, bait — второй голос (мужской) — Тимур.
 HOSTS = {
-    "bit":  {"name": "Бит",  "color": (46, 200, 255)},
-    "bait": {"name": "Байт", "color": (255, 120, 190)},
+    "bit":  {"name": "Нура",  "color": (255, 120, 190), "eye": (255, 120, 200),
+             "female": True},
+    "bait": {"name": "Тимур", "color": (46, 200, 255), "eye": (34, 211, 238),
+             "female": False},
 }
 
 # окно под запись экрана кейса: x, y, ширина, высота (видео вклеивает video_maker)
 DIALOG_SLOT = (76, 206, 568, 300)
 
 GAP = 0.18      # пауза между репликами, сек
-# стандартные голоса ElevenLabs (Adam, Antoni, Josh, Sarah) — запасной голос для Байта
+# стандартные голоса ElevenLabs (Adam, Antoni, Josh, Sarah) — запасной голос для Тимура
 FALLBACK_VOICES = ["pNInz6obpgDQGcFmaJgB", "ErXwobaYiN019PkySvjV",
                    "TxGEqnHWrfWFTfGW9XjX", "EXAVITQu4vr4xnSDxMaL"]
-BOB_STEP = 0.16  # как часто говорящий робот «кивает», сек
+MOUTH_STEP = 0.16  # как часто говорящий робот открывает и закрывает рот, сек
 
 
-# ── персонажи ────────────────────────────────────────────────────────────────
+# ── студия ───────────────────────────────────────────────────────────────────
 
+ROBOT_W = 300
+ROBOT_TOP = 774
+DESK_TOP = 1030
 _ROBOTS = {}
+_DESK = None
 
 
-def _robot(who):
-    """Бит — фирменный робот канала. Байт — он же, перекрашенный и зеркальный:
-    узнаваемо одна «семья», но с первого взгляда два разных персонажа."""
-    if who in _ROBOTS:
-        return _ROBOTS[who]
-    if not os.path.exists(BRAND_AVATAR):
-        _ROBOTS[who] = None
-        return None
-    im = Image.open(BRAND_AVATAR).convert("RGBA")
-    if who == "bait":
-        alpha = im.getchannel("A")
-        h, s, v = im.convert("RGB").convert("HSV").split()
-        h = h.point(lambda x: (x + 150) % 256)  # голубое → розово-сиреневое
-        im = Image.merge("HSV", (h, s, v)).convert("RGB").convert("RGBA")
-        im.putalpha(alpha)
-        im = im.transpose(Image.FLIP_LEFT_RIGHT)
-    _ROBOTS[who] = im
-    return im
+def _robot(who, talking):
+    key = (who, talking)
+    if key not in _ROBOTS:
+        h = HOSTS[who]
+        _ROBOTS[key] = draw_robot(h["color"], h["eye"], female=h["female"],
+                                  talking=talking, size=ROBOT_W)
+    return _ROBOTS[key]
 
 
-def _paste_robot(img, who, speaking, bob):
-    av = _robot(who)
-    if av is None:
-        return
-    size = 270 if speaking else 236
-    a = av.resize((size, size), Image.LANCZOS)
-    if not speaking:
-        r, g, b, al = a.split()
-        al = al.point(lambda x: int(x * 0.5))
-        a = Image.merge("RGBA", (r, g, b, al))
-    bottom = 1158 - (12 if (speaking and bob) else 0)
-    x = 46 if who == "bit" else W - 46 - size
-    img.paste(a, (x, bottom - size), a)
-    # имя под говорящим
-    if speaking:
-        f = font(24)
-        name = HOSTS[who]["name"].upper()
-        d = ImageDraw.Draw(img)
+def _studio(img, who, mouth_open):
+    """Оба ведущих за столом. Картинка не двигается: у говорящего только рот."""
+    global _DESK
+    for host, x in (("bit", 40), ("bait", W - 40 - ROBOT_W)):
+        talking = host == who and mouth_open
+        img.alpha_composite(_robot(host, talking), (x, ROBOT_TOP))
+    if _DESK is None:
+        _DESK = draw_desk(W, H - DESK_TOP, HOSTS["bit"]["color"], HOSTS["bait"]["color"])
+    img.alpha_composite(_DESK, (0, DESK_TOP))
+    # таблички с именами на столе: у говорящего горит
+    f = font(26)
+    d = ImageDraw.Draw(img)
+    for host, cx in (("bit", 40 + ROBOT_W // 2), ("bait", W - 40 - ROBOT_W // 2)):
+        name = HOSTS[host]["name"].upper()
         tw = d.textlength(name, font=f)
-        _pill(img, name, int(x + (size - tw) / 2 - 18), bottom - size - 44, f,
-              fill=(*HOSTS[who]["color"], 235), color=(12, 16, 30), pad=(18, 8))
+        col = HOSTS[host]["color"]
+        if host == who:
+            _pill(img, name, int(cx - tw / 2 - 20), DESK_TOP + 56, f,
+                  fill=(*col, 240), color=(12, 16, 30), pad=(20, 9))
+        else:
+            _pill(img, name, int(cx - tw / 2 - 20), DESK_TOP + 56, f,
+                  fill=(255, 255, 255, 18), outline=(*col, 120), color=MUTED, pad=(20, 9))
 
 
 # ── доска сверху ─────────────────────────────────────────────────────────────
@@ -156,25 +156,21 @@ def _board(img, board):
         _board_big(img, board)
 
 
-# ── облачко реплики ──────────────────────────────────────────────────────────
+# ── субтитры ─────────────────────────────────────────────────────────────────
 
-def _bubble(img, who, text, progress):
-    """Облачко с репликой. Слова появляются по мере речи: позиции считаются по
-    полному тексту, поэтому строки не прыгают, просто «проявляются»."""
-    x0, y0, x1, y1 = 48, 560, W - 48, 850
+def _subtitle(img, who, text, progress):
+    """Плашка с репликой между экраном и столом. Слова появляются по мере речи:
+    позиции считаются по полному тексту, поэтому строки не прыгают."""
+    x0, y0, x1, y1 = 40, 552, W - 40, 752
     col = HOSTS[who]["color"]
     layer = Image.new("RGBA", (W, H), (0, 0, 0, 0))
     ld = ImageDraw.Draw(layer)
-    ld.rounded_rectangle((x0, y0, x1, y1), radius=34, fill=(245, 247, 252, 245),
+    ld.rounded_rectangle((x0, y0, x1, y1), radius=28, fill=(245, 247, 252, 242),
                          outline=(*col, 255), width=4)
-    tx = 180 if who == "bit" else W - 180
-    ld.polygon([(tx - 26, y1 - 2), (tx + 26, y1 - 2), (tx + (-34 if who == "bit" else 34), y1 + 46)],
-               fill=(245, 247, 252, 245))
     img.alpha_composite(layer)
-
     d = ImageDraw.Draw(img)
-    f, lines, lh = _fit_lines(d, text, x1 - x0 - 70, y1 - y0 - 60,
-                              (46, 42, 38, 34, 31, 28))
+    f, lines, lh = _fit_lines(d, text, x1 - x0 - 64, y1 - y0 - 40,
+                              (44, 40, 36, 33, 30, 27))
     total = sum(len(ln.split()) for ln in lines)
     show = max(1, round(total * progress))
     y = y0 + (y1 - y0 - len(lines) * lh) // 2
@@ -192,15 +188,13 @@ def _bubble(img, who, text, progress):
 
 # ── кадры ────────────────────────────────────────────────────────────────────
 
-def render_frame(line, rubric, episode, out_path, progress=1.0, bob=False,
+def render_frame(line, rubric, episode, out_path, progress=1.0, mouth_open=False,
                  transparent=False):
     img = _bg(transparent).convert("RGBA")
     _board(img, line.get("board"))
     who = line.get("who", "bit")
-    _bubble(img, who, line.get("say", ""), progress)
-    other = "bait" if who == "bit" else "bit"
-    _paste_robot(img, other, False, False)
-    _paste_robot(img, who, True, bob)
+    _subtitle(img, who, line.get("say", ""), progress)
+    _studio(img, who, mouth_open)
     _chrome(img, rubric, episode)
     os.makedirs(os.path.dirname(out_path) or ".", exist_ok=True)
     img.convert("RGB" if not transparent else "RGBA").save(out_path, "PNG")
@@ -213,17 +207,17 @@ def frames_renderer(rubric, episode, slug):
         out, j = [], 0
         for line, (_, dur) in zip(lines, spans):
             speak = max(0.4, dur - GAP)
-            n = max(2, int(speak / BOB_STEP))
+            n = max(2, int(speak / MOUTH_STEP))
             step = speak / n
             for i in range(n):
                 prog = min(1.0, (i + 1) / (n * 0.8))
                 p = os.path.join(OUTPUT_DIR, f"{slug}_f{j:03d}.png")
-                render_frame(line, rubric, episode, p, prog, bob=(i % 2 == 1),
+                render_frame(line, rubric, episode, p, prog, mouth_open=(i % 2 == 0),
                              transparent=layered)
                 out.append((p, step))
                 j += 1
             p = os.path.join(OUTPUT_DIR, f"{slug}_f{j:03d}.png")
-            render_frame(line, rubric, episode, p, 1.0, bob=False, transparent=layered)
+            render_frame(line, rubric, episode, p, 1.0, mouth_open=False, transparent=layered)
             out.append((p, dur - speak))
             j += 1
         return out
@@ -233,8 +227,8 @@ def frames_renderer(rubric, episode, slug):
 # ── голоса ───────────────────────────────────────────────────────────────────
 
 def _second_voice(api_key, first):
-    """Голос Байта: ELEVENLABS_VOICE_ID_2, а если не задан — первый подходящий
-    из библиотеки аккаунта, отличный от голоса Бита."""
+    """Голос Тимура: ELEVENLABS_VOICE_ID_2, а если не задан — первый подходящий
+    из библиотеки аккаунта, отличный от голоса Нуры."""
     v2 = os.getenv("ELEVENLABS_VOICE_ID_2", "").strip()
     if v2:
         return v2
@@ -252,7 +246,7 @@ def _second_voice(api_key, first):
     cand.sort(key=lambda v: (v.get("labels", {}).get("gender") == g1,
                              v.get("category") != "premade"))
     if cand:
-        print(f"[DIALOG] Голос Байта: {cand[0].get('name')}")
+        print(f"[DIALOG] Голос Тимура: {cand[0].get('name')}")
         return cand[0]["voice_id"]
     return None
 
@@ -290,7 +284,7 @@ def voice_dialog(lines, slug):
     v2 = _second_voice(api_key, v1)
     if not v2:
         # Ключ без права читать список голосов: пробуем стандартные голоса ElevenLabs
-        # по очереди на первой реплике Байта, берём первый, что ответил.
+        # по очереди на первой реплике Тимура, берём первый, что ответил.
         probe = next((l.get("say") for l in lines if l.get("who") == "bait"), "Привет")
         for cand in FALLBACK_VOICES:
             if cand == v1:
@@ -298,7 +292,7 @@ def voice_dialog(lines, slug):
             try:
                 _tts(probe, cand, api_key, os.path.join(OUTPUT_DIR, f"{slug}_probe.mp3"))
                 v2 = cand
-                print(f"[DIALOG] Голос Байта: стандартный {cand}")
+                print(f"[DIALOG] Голос Тимура: стандартный {cand}")
                 break
             except Exception as e:
                 print(f"[DIALOG] Стандартный голос {cand} не подошёл: {e}")
@@ -308,15 +302,20 @@ def voice_dialog(lines, slug):
     parts, spans, t = [], [], 0.0
     gap = os.path.join(OUTPUT_DIR, f"{slug}_gap.wav")
     subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "lavfi", "-i",
-                    "anullsrc=r=44100:cl=mono", "-t", f"{GAP}", gap], check=True)
+                    "anullsrc=r=44100:cl=mono", "-t", f"{GAP}", "-c:a", "pcm_s16le", gap],
+                   check=True)
     for i, ln in enumerate(lines):
         voice = v1 if ln.get("who") == "bit" else v2
-        p = os.path.join(OUTPUT_DIR, f"{slug}_l{i:02d}.mp3")
+        mp3 = os.path.join(OUTPUT_DIR, f"{slug}_l{i:02d}.mp3")
         try:
-            _tts(ln.get("say", ""), voice, api_key, p)
+            _tts(ln.get("say", ""), voice, api_key, mp3)
         except Exception as e:
             print(f"[DIALOG] Реплика {i} не озвучилась: {e}")
             return None, None
+        # склеиваем несжатый звук: склейка mp3 подряд даёт щелчки и обрывы на стыках
+        p = mp3[:-4] + ".wav"
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", mp3,
+                        "-ar", "44100", "-ac", "1", "-c:a", "pcm_s16le", p], check=True)
         d = _duration(p) + GAP
         spans.append((round(t, 3), round(d, 3)))
         t += d
