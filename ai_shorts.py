@@ -521,6 +521,9 @@ def process_news_dialog(articles):
 }}"""
     c = _call_gemini(prompt)
     if not isinstance(c, dict) or not c.get("lines"):
+        # Длинный JSON с диалогом иногда приходит битым — вторая попытка обычно проходит.
+        c = _call_gemini(prompt)
+    if not isinstance(c, dict) or not c.get("lines"):
         return None
 
     def _idx(v, default):
