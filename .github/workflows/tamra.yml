@@ -6,6 +6,8 @@ name: tamra
 # Расписание GitHub «каждые 15 минут» на деле срабатывает раз в 2–5 часов. Поэтому один запуск
 # работает почти 6 часов (предел GitHub) и проверяет Telegram каждые ~20 секунд, а cron лишь
 # запускает следующую смену. concurrency не даёт двум сменам работать одновременно.
+# Чтобы между сменами не было дыр в несколько часов (из-за них пропадали дни публикации),
+# в конце смены бот сам ставит следующую: она ждёт в очереди и стартует сразу после этой.
 on:
   schedule:
     - cron: "*/15 * * * *"
@@ -13,6 +15,7 @@ on:
 
 permissions:
   contents: write          # сохраняем state/tamra_state.json (номер дня, черновик, offset)
+  actions: write           # бот сам запускает следующую смену
 
 concurrency:
   group: tamra
@@ -23,6 +26,9 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 355
     steps:
+      - name: Время начала смены
+        run: echo "SHIFT_START=$(date +%s)" >> "$GITHUB_ENV"
+
       - uses: actions/checkout@v4
 
       - uses: actions/setup-python@v5
@@ -121,3 +127,14 @@ jobs:
             sleep $((i * 3))
           done
           echo "push не удался"
+
+      - name: Запустить следующую смену (бот работает без перерывов)
+        if: ${{ !cancelled() }}
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          # Смена короче часа — значит что-то сломалось или бот выключен: не крутим ошибку по кругу,
+          # следующую смену запустит обычный cron.
+          if [ $(( $(date +%s) - ${SHIFT_START:-0} )) -lt 3600 ]; then echo "смена короче часа — следующую запустит cron"; exit 0; fi
+          gh api -X POST "repos/${GITHUB_REPOSITORY}/actions/workflows/tamra.yml/dispatches" -f ref="${GITHUB_REF_NAME}" \
+            && echo "следующая смена поставлена в очередь" || echo "не удалось — запустит cron"
