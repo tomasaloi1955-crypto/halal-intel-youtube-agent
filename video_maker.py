@@ -933,7 +933,7 @@ def _concat_list(items, path):
 
 def make_brand_shorts(scenes, rubric, episode, audio_path, output_path,
                       slug="shorts", alignment=None, bg_queries=None,
-                      spans=None, render_frames=None, clip_slot=None):
+                      spans=None, render_frames=None, clip_slot=None, stock_bg=True):
     """Собирает вертикальный ролик из фирменных кадров под готовую озвучку.
 
     scenes — список словарей вида {"kind": "prompt", "say": "...", ...}
@@ -960,7 +960,8 @@ def make_brand_shorts(scenes, rubric, episode, audio_path, output_path,
         spans = scene_spans(scenes, duration, alignment)
     total = sum(d for _, d in spans)
 
-    backgrounds = fetch_scene_backgrounds(bg_queries, len(scenes), slug)
+    # stock_bg=False — у формата своя нарисованная студия, фото сзади не нужны.
+    backgrounds = fetch_scene_backgrounds(bg_queries, len(scenes), slug) if stock_bg else []
     layered = bool(backgrounds)
     if not layered:
         print("[SHORTS] Фото для фона нет — рисую на сплошном фирменном фоне")

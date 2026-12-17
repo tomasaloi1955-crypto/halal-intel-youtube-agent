@@ -353,4 +353,4 @@ def make_dialog_shorts(content, episode, slug, voice=None):
                              spans=spans,
                              render_frames=frames_renderer(content.get("rubric", ""),
                                                            episode, f"{slug}_s"),
-                             clip_slot=DIALOG_SLOT)
+                             clip_slot=DIALOG_SLOT, stock_bg=False)
