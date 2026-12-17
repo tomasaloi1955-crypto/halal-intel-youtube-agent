@@ -458,6 +458,13 @@ def process_news_promo(articles):
 DIALOG_RUBRIC = "Нура и Тимур: новости ИИ"
 
 
+def _no_my(text):
+    """Надпись кейса говорят ведущие, а не автор: «Мой бот ведёт…» → «Бот ведёт…»."""
+    import re as _re
+    t = _re.sub(r"^\s*(?:мо[йяеёи]|наш[аиу]?)\s+", "", text or "", flags=_re.I).strip()
+    return t[:1].upper() + t[1:]
+
+
 def process_news_dialog(articles):
     from promo_bank import listing as promo_listing, by_id as promo_by_id, PROMOS, clip_path
     arts = [a for a in (articles or []) if a.get("title")][:8]
@@ -496,6 +503,7 @@ def process_news_dialog(articles):
 ГЛАВНОЕ — общая нить. Каждая реплика отвечает на предыдущую: подхватывает её мысль
 или слово, отвечает на её вопрос. Никто не перескакивает на другую тему, весь
 разговор — про одну новость. Ни одна мысль и ни одна фраза не повторяется.
+Не вставляй слова про честность, совесть или обман, если новость не об этом.
 Порядок:
 - hook: Нура одной фразой говорит саму новость (факт, не вопрос);
 - news: 3-4 реплики — Тимур переспрашивает, Нура объясняет, что это и как работает;
@@ -512,8 +520,8 @@ def process_news_dialog(articles):
   "hook_text": "надпись на экране к началу, до 6 слов",
   "main_headline_ru": "заголовок новости по-русски, до 12 слов",
   "detail_text": "цифра или деталь на экран, до 6 слов",
-  "promo_text": "надпись в окне кейса, до 7 слов",
-  "cta_text": "вопрос зрителю на экран, до 6 слов",
+  "promo_text": "надпись в окне кейса, до 7 слов, без слов «мой», «я»: что делает решение",
+  "cta_text": "тот же вопрос, что Тимур задаёт зрителю, сокращённый до 6 слов",
   "lines": [{{"who": "bit|bait", "beat": "hook|news|detail|promo|cta", "say": "реплика"}}],
   "bg_queries": ["3 англ. запроса для фоновых фото — предметы и обстановка, БЕЗ людей"],
   "title_shorts": "заголовок до 60 символов про новость",
@@ -549,7 +557,7 @@ def process_news_dialog(articles):
         "detail": ({"kind": "hook", "text": c["detail_text"]} if c.get("detail_text")
                    else dict(news_board)),
         "promo": {"kind": "promo", "name": promo["name"],
-                  "text": c.get("promo_text", "") or promo["screen"],
+                  "text": _no_my(c.get("promo_text", "")) or promo["screen"],
                   "has_clip": bool(clip), "clip": clip},
         "cta": {"kind": "cta", "text": c.get("cta_text", "")},
     }
@@ -563,6 +571,13 @@ def process_news_dialog(articles):
         lines.append({"who": who, "beat": beat, "say": say, "board": dict(boards[beat])})
     if len(lines) < 4:
         return None
+    # Вопрос зрителю на экране — тот же, что вслух задаёт Тимур, если он короткий.
+    ask = next((l["say"] for l in lines if l["beat"] == "cta" and l["who"] == "bait"
+                and l["say"].endswith("?") and len(l["say"].split()) <= 9), None)
+    if ask:
+        for l in lines:
+            if l["beat"] == "cta":
+                l["board"]["text"] = ask
     # Призыв в конце должен быть всегда, даже если модель его потеряла.
     if not any("telegram" in l["say"].lower() for l in lines[-2:]):
         lines.append({"who": "bit", "beat": "cta", "say": "А настроить такое — пиши автору в Telegram.",
