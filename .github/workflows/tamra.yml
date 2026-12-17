@@ -58,10 +58,12 @@ jobs:
           # голос уроков-шортсов (Gemini TTS, Sulafat): свой платный ключ, если задан;
           # иначе берётся TAMRA_GEMINI_API_KEY, потом GEMINI_API_KEY (см. tamra/lessons.py)
           GEMINI_TTS_API_KEY: ${{ secrets.GEMINI_TTS_API_KEY }}
-          # авто-уроки: каждый день с 8:00 по Алматы превью в Telegram, на YouTube — после «✅ В очередь»
+          # авто-уроки: каждый день с 8:00 по Алматы превью в Telegram; сами встают в очередь и выходят
+          # на YouTube в 19:00 (до выхода под превью можно нажать «🔁 Другой урок» или «❌ Не выпускать»)
           TAMRA_LESSONS: "on"
           TAMRA_LESSON_DAYS: "0,1,2,3,4,5,6"
           TAMRA_LESSON_HOUR: "8"
+          TAMRA_LESSON_AUTO: "on"
           # отдельный ключ Gemini для обложек («Nano Banana»); нет — берётся GEMINI_API_KEY
           TAMRA_GEMINI_API_KEY: ${{ secrets.TAMRA_GEMINI_API_KEY }}
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}

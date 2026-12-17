@@ -69,7 +69,7 @@ HELP = (
     "• темы — все 30 тем роликов\n"
     "• кадры — подобрать новые кадры для последнего черновика\n"
     "• обложка — нарисовать другую обложку для последнего черновика\n"
-    "• урок — собрать урок-шортс по следующей теме (сами приходят каждый день)\n"
+    "• урок — собрать урок-шортс по следующей теме (сами приходят каждый день и выходят в 19:00)\n"
     "• очередь — что и когда выйдет\n"
     "• ютуб — подключить YouTube-канал с телефона\n"
     "• канал — подключить Telegram-канал (ролики будут выходить и туда)\n"
@@ -831,7 +831,17 @@ def handle_callback(st, cq):
     action = {"pub": "q"}.get(action, action)  # кнопки старых превью
     d = _find_draft(st, draft_id or None)
     if not d:
-        queued = any(x["id"] == draft_id for x in st["queue"])
+        queued = next((x for x in st["queue"] if x["id"] == draft_id), None)
+        # урок, который сам встал в очередь (TAMRA_LESSON_AUTO): его можно убрать или заменить до выхода
+        if queued and queued.get("kind") == "lesson" and action in ("del", "redo"):
+            st["queue"] = [x for x in st["queue"] if x["id"] != draft_id]
+            shutil.rmtree(os.path.join(WORK, draft_id), ignore_errors=True)
+            if action == "del":
+                send(chat, f"«{label(queued)}» убран из очереди и не выйдет.")
+            else:
+                send(chat, "Убрала этот урок из очереди. Собираю другой, следующий по списку тем…")
+                make_lesson(st, chat)
+            return
         send(chat, "Этот ролик уже в очереди." if queued else "Этот черновик уже опубликован или удалён.")
         return
     if action == "q":
@@ -856,11 +866,22 @@ def handle_callback(st, cq):
 # ── авто-уроки (tamra/lessons.py) ──────────────────────────────────────────
 #
 # В дни уроков (TAMRA_LESSON_DAYS, по умолчанию пн, ср, пт, вс) в TAMRA_LESSON_HOUR (10:00)
-# бот сам собирает шортс по следующей теме и присылает превью. На YouTube урок уходит только
+# бот сам собирает шортс по следующей теме и присылает превью. На YouTube урок уходит
 # после «✅ В очередь» — в общий слот публикаций (по одному ролику в день).
+# TAMRA_LESSON_AUTO=on — урок сам встаёт в очередь (кнопка не нужна); под превью остаются
+# «🔁 Другой урок» и «❌ Не выпускать», чтобы до выхода его можно было заменить или убрать.
 # Выключить: TAMRA_LESSONS=off. Команда «урок» — собрать следующий прямо сейчас.
 
+def _lesson_auto():
+    return os.getenv("TAMRA_LESSON_AUTO", "off").lower() in ("on", "1", "true", "yes")
+
+
 def _lesson_buttons(draft_id):
+    if _lesson_auto():
+        return {"inline_keyboard": [[
+            {"text": "🔁 Другой урок", "callback_data": f"redo:{draft_id}"},
+            {"text": "❌ Не выпускать", "callback_data": f"del:{draft_id}"},
+        ]]}
     return {"inline_keyboard": [[
         {"text": "✅ В очередь", "callback_data": f"q:{draft_id}"},
         {"text": "🔁 Другой урок", "callback_data": f"redo:{draft_id}"},
@@ -893,10 +914,13 @@ def make_lesson(st, chat):
         send(chat, f"Не смогла прислать урок: {res.get('description')}")
         return False
     fid = res["result"]["video"]["file_id"]
-    st["drafts"].append({"id": draft_id, "kind": "lesson", "day": None, "texts": texts,
-                         "video_file_id": fid, "media": [], "notes": [],
-                         "lesson": {k: script[k] for k in ("rubric", "subject", "topic")}})
+    d = {"id": draft_id, "kind": "lesson", "day": None, "texts": texts,
+         "video_file_id": fid, "media": [], "notes": [],
+         "lesson": {k: script[k] for k in ("rubric", "subject", "topic")}}
+    st["drafts"].append(d)
     send(chat, "Подпись (для копирования):\n\n" + writer.full_caption(texts))
+    if _lesson_auto():
+        enqueue(st, chat, d)  # сам встаёт в очередь; «❌ Не выпускать» под превью убирает его
     return True
 
 
@@ -919,8 +943,10 @@ def maybe_make_lesson(st):
     today = now.date().isoformat()
     if ls.get("last_date") == today:
         return
-    # не копим: если два урока ещё ждут решения, новый не делаем
+    # не копим: если два урока ещё ждут решения (или уже два в очереди), новый не делаем
     if sum(1 for d in st["drafts"] if d.get("kind") == "lesson") >= 2:
+        return
+    if _lesson_auto() and sum(1 for d in st["queue"] if d.get("kind") == "lesson") >= 2:
         return
     ls["last_date"] = today  # одна попытка в день: ошибка не должна жечь квоту каждые 20 секунд
     save_state(st)

@@ -56,6 +56,7 @@
   **🔁 Другой урок**, **❌ Удалить**. Команда `урок` — собрать следующий сразу.
 - Голос: секрет `GEMINI_TTS_API_KEY` (платный ключ, как на сайте); нет его —
   `TAMRA_GEMINI_API_KEY`, потом `GEMINI_API_KEY`.
+- Сами в очередь: `TAMRA_LESSON_AUTO: "on"` — урок выходит без кнопки, под превью «🔁 Другой урок» и «❌ Не выпускать».
 - Выключить: `TAMRA_LESSONS: "off"` в `.github/workflows/tamra.yml`; дни и час —
   `TAMRA_LESSON_DAYS` (0 = пн), `TAMRA_LESSON_HOUR`.
 - Проверить кадры без ключей: `TAMRA_LESSON_FAKE_TTS=1 python -m tamra.lessons --script script.json`.
