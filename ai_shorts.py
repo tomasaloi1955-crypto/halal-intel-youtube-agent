@@ -306,3 +306,296 @@ def process_verdict_short(topic):
         {"kind": "cta", "say": c.get("cta_say", ""), "text": c.get("cta_text", "")},
     ]
     return _pack(scenes, c, VERDICT_RUBRIC)
+
+
+# ── рубрика «ИИ-новости + кейс» ─────────────────────────────────────────────
+# Две новости ИИ и между ними короткая вставка «а у меня это уже работает так»:
+# живая автоматизация Фариды (promo_bank.py). Новость даёт повод досмотреть,
+# вставка показывает, что автор не пересказчик, а делает это руками, и зовёт
+# в Telegram за таким же решением. Ролик длиннее остальных рубрик (45-55 с),
+# поэтому каждая реплика всё равно короткая, а картинка меняется каждые 5-8 с.
+
+NEWS_PROMO_RUBRIC = "ИИ-новости + кейс"
+
+NEWS_PROMO_LENGTH = """ДЛИНА: весь ролик — 45-55 секунд, это 100-120 слов ВСЕГО на все
+реплики вместе. Реплики короткие, разговорные, на «ты». Не пересказывай заголовок,
+который и так виден на экране: голос объясняет, что это значит."""
+
+
+def _source_name(article):
+    """Короткое имя источника для плашки: домен статьи или название ленты."""
+    import re as _re
+    link = article.get("link", "")
+    m = _re.match(r"https?://(?:www\.)?([^/]+)", link)
+    if m and "t.me" not in m.group(1):
+        return m.group(1)
+    return (article.get("source") or "")[:40]
+
+
+def process_news_promo(articles):
+    """articles — 2-8 свежих новостей. Возвращает content для publish_brand_shorts
+    плюс поля _main_link/_second_link, чтобы вызывающий пометил новости как
+    использованные и снял снимки заголовков."""
+    from promo_bank import listing as promo_listing, by_id as promo_by_id, PROMOS, clip_path
+    arts = [a for a in (articles or []) if a.get("title")][:8]
+    if len(arts) < 2:
+        return None
+    news_list = "\n\n".join(
+        f"[{i}] Источник: {_source_name(a)}\nЗаголовок: {a['title']}\n{a.get('summary', '')[:900]}"
+        for i, a in enumerate(arts))
+
+    prompt = f"""{SYSTEM_BASE}
+{_hook_block()}
+Рубрика «{NEWS_PROMO_RUBRIC}»: две свежие новости ИИ, а между ними короткая вставка
+о том, как автор канала (Фарида, делает автоматизацию для бизнеса) уже применяет
+похожее у себя. Вставка — не реклама в лоб, а мост: «пока они делают X, у меня
+это уже работает так». Вставка звучит от первого лица, женский род.
+
+{NEWS_PROMO_LENGTH}
+{SCREEN_RULE}
+
+ШАГ 1. Из списка новостей выбери ГЛАВНУЮ (main) и ВТОРУЮ, покороче (second) —
+две разные темы. Бери то, что понятно без техбэкграунда и что можно потрогать:
+новый инструмент, новая возможность, то, что уже можно применить в работе.
+НЕ бери главной: новости о том, что ИИ-контент плох или людям надоел, увольнения,
+суды, скандалы, взломы и уязвимости, смерти, политику, игры с насилием и 18+
+(канал халяльный). С такой новостью вставка
+про автоматизацию звучит как противоречие.
+ЦИФРЫ: каждое число бери из текста новости ДОСЛОВНО, с тем же названием теста или
+показателя. Не округляй («почти вдвое», «в разы») и не приписывай число другому тесту.
+Если в новости модель обошла конкурентов только в одном тесте, так и скажи.
+ШАГ 2. Выбери ОДИН кейс автора, который ближе всего к главной новости. Факты кейса
+бери ТОЛЬКО из описания ниже, ничего не добавляй и не придумывай цифр.
+
+Кейсы автора:
+{promo_listing()}
+
+Новости:
+{news_list}
+
+Верни ТОЛЬКО валидный JSON:
+{{
+  "main": номер главной новости,
+  "second": номер второй новости,
+  "promo_id": "id кейса из списка",
+  "hook_say": "первая фраза, 10-14 слов — сам факт главной новости, без вопроса",
+  "hook_text": "на экран, до 7 слов",
+  "main_headline_ru": "заголовок главной новости по-русски, до 12 слов, без кликбейта",
+  "main_say": "14-20 слов: что произошло, простыми словами, с конкретикой из новости",
+  "number": "одна короткая величина из главной новости, которой НЕТ в hook_say и main_say, или пустая строка",
+  "number_text": "что это за число, до 8 слов (пусто, если цифры нет)",
+  "number_say": "8-12 слов про эту цифру (пусто, если цифры нет)",
+  "me_say": "10-14 слов: что это меняет для предпринимателя уже сейчас",
+  "me_text": "на экран, до 6 слов",
+  "promo_say": "18-26 слов от первого лица: мост от новости к кейсу и сам кейс. Мост продолжает мысль новости (то же самое, только уже у меня работает), а не спорит с ней",
+  "promo_text": "на экран под окном с записью, до 8 слов",
+  "second_headline_ru": "заголовок второй новости по-русски, до 10 слов",
+  "second_say": "12-16 слов: вторая новость коротко и почему она интересна",
+  "cta_say": "два коротких предложения: ОДИН конкретный вопрос зрителю по теме главной новости (до 10 слов), затем 'А настроить такое — пиши в Telegram.'",
+  "cta_text": "на экран, до 6 слов",
+  "bg_queries": ["3 англ. запроса для ФОНОВЫХ фото — предметы и обстановка по теме, БЕЗ людей и лиц: экран, ноутбук, техника, абстракция. Первым — кадр с компьютером"],
+  "title_shorts": "заголовок до 60 символов про главную новость, без стоп-слов и капслока",
+  "cover_text": "3-5 слов",
+  "cover_subtitle": "4-6 слов",
+  "tags": {NICHE_TAGS_JSON},
+  "description": "описание 120-160 слов. ПЕРВАЯ строка — ❓ и тот же вопрос. Дальше обе новости по 1-2 предложения с названием источника. В конце: 'Хотите такую же автоматизацию — пишите {BRAND_HANDLE}. Полный разбор — в Telegram → {CHANNEL_LINK}.' и хэштеги: {NICHE_HASHTAGS}"
+}}"""
+    c = _call_gemini(prompt)
+    if not isinstance(c, dict) or not c.get("hook_say"):
+        return None
+
+    def _idx(v, default):
+        try:
+            v = int(v)
+            return v if 0 <= v < len(arts) else default
+        except Exception:
+            return default
+
+    mi = _idx(c.get("main"), 0)
+    si = _idx(c.get("second"), 1 if mi != 1 else 0)
+    if si == mi:
+        si = next(i for i in range(len(arts)) if i != mi)
+    main, second = arts[mi], arts[si]
+    promo = promo_by_id(c.get("promo_id")) or PROMOS[0]
+    clip = clip_path(promo)
+
+    scenes = [
+        {"kind": "hook", "say": c.get("hook_say", ""), "text": c.get("hook_text", "")},
+        {"kind": "headline", "say": c.get("main_say", ""),
+         "text": c.get("main_headline_ru", "") or main["title"],
+         "source": _source_name(main), "link": main.get("link"),
+         "orig_title": main.get("title"), "label": "Новость дня"},
+    ]
+    if (c.get("number") or "").strip() and (c.get("number_say") or "").strip():
+        scenes.append({"kind": "number", "say": c.get("number_say", ""),
+                       "number": c.get("number", ""), "text": c.get("number_text", ""),
+                       "label": "Цифра"})
+    scenes += [
+        {"kind": "text", "say": c.get("me_say", ""), "text": c.get("me_text", ""),
+         "label": "Что это меняет для тебя"},
+        {"kind": "promo", "say": c.get("promo_say", ""),
+         "text": c.get("promo_text", "") or promo["screen"],
+         "name": promo["name"], "offer": promo["offer"],
+         "clip": clip, "has_clip": bool(clip), "label": "Как это у меня"},
+        {"kind": "headline", "say": c.get("second_say", ""),
+         "text": c.get("second_headline_ru", "") or second["title"],
+         "source": _source_name(second), "link": second.get("link"),
+         "orig_title": second.get("title"), "label": "И ещё новость"},
+        {"kind": "cta", "say": c.get("cta_say", ""), "text": c.get("cta_text", "")},
+    ]
+    out = _pack(scenes, c, NEWS_PROMO_RUBRIC)
+    out["_main_link"] = main.get("link")
+    out["_second_link"] = second.get("link")
+    out["_promo_id"] = promo["id"]
+    return out
+
+
+# ── формат «Бит и Байт»: два робота обсуждают новости ИИ ────────────────────
+# Та же рубрика «ИИ-новости + кейс», но вместо одного диктора — диалог.
+# Бит любопытный и задаёт вопросы зрителя, Байт спокойно объясняет. Рисует и
+# озвучивает ролик dialog_show.py.
+
+DIALOG_RUBRIC = "Нура и Тимур: новости ИИ"
+
+
+def _no_my(text):
+    """Надпись кейса говорят ведущие, а не автор: «Мой бот ведёт…» → «Бот ведёт…»."""
+    import re as _re
+    t = _re.sub(r"^\s*(?:мо[йяеёи]|наш[аиу]?)\s+", "", text or "", flags=_re.I).strip()
+    return t[:1].upper() + t[1:]
+
+
+def process_news_dialog(articles):
+    from promo_bank import listing as promo_listing, by_id as promo_by_id, PROMOS, clip_path
+    arts = [a for a in (articles or []) if a.get("title")][:8]
+    if len(arts) < 2:
+        return None
+    news_list = "\n\n".join(
+        f"[{i}] Источник: {_source_name(a)}\nЗаголовок: {a['title']}\n{a.get('summary', '')[:900]}"
+        for i, a in enumerate(arts))
+
+    prompt = f"""{SYSTEM_BASE}
+Формат ролика: два робота-ведущих сидят за одним столом и обсуждают ОДНУ новость ИИ.
+Нура (who="bit", женский род) — ведёт выпуск, знает факты, объясняет простыми словами.
+Тимур (who="bait", мужской род) — переспрашивает то, что спросил бы зритель, сомневается,
+иногда шутит. Они на «ты», говорят живо, разговорно, без канцелярита.
+
+ШАГ 1. Выбери ОДНУ новость (main) ПРО ИИ: нейросети, модели, ИИ-агенты, ИИ в продуктах.
+Лучше всего — новая возможность, которую можно применить в работе или бизнесе.
+НЕ бери: музыку, песни, певцов, кино и шоу-бизнес; взломы, суды, увольнения, скандалы,
+смерти, политику, игры, обман и жульничество с помощью ИИ; новости о том, что ИИ-контент плох, что ИИ отключают,
+запрещают или ограничивают (кейс про автоматизацию с ними спорит); спутники и связь без ИИ.
+ЦИФРЫ: каждое число бери из текста новости ДОСЛОВНО, с тем же названием показателя.
+Не округляй и не приписывай число другому показателю. Не выдумывай фактов.
+
+ШАГ 2. Выбери ОДИН кейс автора канала, ближе всего к этой новости. Факты кейса —
+ТОЛЬКО из описания ниже. Автора называй «автор канала» (женский род). Нура и Тимур —
+не автор: никогда «мой агент», «я сделала», только «агент автора канала», «автор канала
+собрала». Кейс должен продолжать новость: та же задача, только уже работает у автора.
+Кейсы:
+{promo_listing()}
+
+Новости:
+{news_list}
+
+ШАГ 3. Напиши разговор из 9-12 реплик, каждая до 18 слов, всего 110-140 слов
+(это 45-55 секунд). Реплики идут строго по очереди: Нура, Тимур, Нура, Тимур...
+ГЛАВНОЕ — общая нить. Каждая реплика отвечает на предыдущую: подхватывает её мысль
+или слово, отвечает на её вопрос. Никто не перескакивает на другую тему, весь
+разговор — про одну новость. Ни одна мысль и ни одна фраза не повторяется.
+Не вставляй слова про честность, совесть или обман, если новость не об этом.
+Порядок:
+- hook: Нура одной фразой говорит саму новость (факт, не вопрос);
+- news: 3-4 реплики — Тимур переспрашивает, Нура объясняет, что это и как работает;
+- detail: 2 реплики — одна конкретная цифра или деталь из новости и что она значит;
+- promo: Тимур спрашивает, можно ли такое уже применить в бизнесе; Нура отвечает
+  кейсом автора канала (1-2 реплики) и говорит, что автор настроит такое и зрителю;
+- cta: Тимур задаёт зрителю ОДИН конкретный вопрос по теме новости, Нура заканчивает:
+  «А настроить такое — пиши автору в Telegram».
+
+Верни ТОЛЬКО валидный JSON:
+{{
+  "main": номер новости,
+  "promo_id": "id кейса",
+  "hook_text": "надпись на экране к началу, до 6 слов",
+  "main_headline_ru": "заголовок новости по-русски, до 12 слов",
+  "detail_text": "цифра или деталь на экран, до 6 слов",
+  "promo_text": "надпись в окне кейса, до 7 слов, без слов «мой», «я»: что делает решение",
+  "cta_text": "тот же вопрос, что Тимур задаёт зрителю, сокращённый до 6 слов",
+  "lines": [{{"who": "bit|bait", "beat": "hook|news|detail|promo|cta", "say": "реплика"}}],
+  "bg_queries": ["3 англ. запроса для фоновых фото — предметы и обстановка, БЕЗ людей"],
+  "title_shorts": "заголовок до 60 символов про новость",
+  "cover_text": "3-5 слов",
+  "cover_subtitle": "4-6 слов",
+  "tags": {NICHE_TAGS_JSON},
+  "description": "описание 80-120 слов. Первая строка — ❓ и тот же вопрос зрителю. Дальше новость в 2-3 предложениях с названием источника. В конце: 'Хотите такую же автоматизацию — пишите {BRAND_HANDLE}. Полный разбор — в Telegram → {CHANNEL_LINK}.' и хэштеги: {NICHE_HASHTAGS}"
+}}"""
+    c = _call_gemini(prompt)
+    if not isinstance(c, dict) or not c.get("lines"):
+        # Длинный JSON с диалогом иногда приходит битым — вторая попытка обычно проходит.
+        c = _call_gemini(prompt)
+    if not isinstance(c, dict) or not c.get("lines"):
+        return None
+
+    def _idx(v, default):
+        try:
+            v = int(v)
+            return v if 0 <= v < len(arts) else default
+        except Exception:
+            return default
+
+    mi = _idx(c.get("main"), 0)
+    main = arts[mi]
+    promo = promo_by_id(c.get("promo_id")) or PROMOS[0]
+    clip = clip_path(promo)
+
+    news_board = {"kind": "news", "label": "Новость дня", "source": _source_name(main),
+                  "text": c.get("main_headline_ru", "") or main["title"]}
+    boards = {
+        "hook": {"kind": "hook", "text": c.get("hook_text", "") or c.get("main_headline_ru", "")},
+        "news": news_board,
+        "detail": ({"kind": "hook", "text": c["detail_text"]} if c.get("detail_text")
+                   else dict(news_board)),
+        "promo": {"kind": "promo", "name": promo["name"],
+                  "text": _no_my(c.get("promo_text", "")) or promo["screen"],
+                  "has_clip": bool(clip), "clip": clip},
+        "cta": {"kind": "cta", "text": c.get("cta_text", "")},
+    }
+    lines = []
+    for ln in c["lines"]:
+        say = (ln.get("say") or "").strip()
+        if not say:
+            continue
+        who = "bait" if ln.get("who") == "bait" else "bit"
+        beat = ln.get("beat") if ln.get("beat") in boards else "news"
+        lines.append({"who": who, "beat": beat, "say": say, "board": dict(boards[beat])})
+    if len(lines) < 4:
+        return None
+    # Вопрос зрителю на экране — тот же, что вслух задаёт Тимур, если он короткий.
+    ask = next((l["say"] for l in lines if l["beat"] == "cta" and l["who"] == "bait"
+                and l["say"].endswith("?") and len(l["say"].split()) <= 9), None)
+    if ask:
+        for l in lines:
+            if l["beat"] == "cta":
+                l["board"]["text"] = ask
+    # Призыв в конце должен быть всегда, даже если модель его потеряла.
+    if not any("telegram" in l["say"].lower() for l in lines[-2:]):
+        lines.append({"who": "bit", "beat": "cta", "say": "А настроить такое — пиши автору в Telegram.",
+                      "board": dict(boards["cta"])})
+
+    names = {"bit": "Нура", "bait": "Тимур"}
+    script = "\n".join(f"{names[l['who']]}: {l['say']}" for l in lines)
+    return {
+        "format": "dialog",
+        "rubric": DIALOG_RUBRIC,
+        "lines": lines,
+        "shorts_script": script,
+        "title_shorts": (c.get("title_shorts") or "")[:100],
+        "cover_text": c.get("cover_text", ""),
+        "cover_subtitle": c.get("cover_subtitle", ""),
+        "tags": c.get("tags") or [],
+        "description": c.get("description", ""),
+        "bg_queries": c.get("bg_queries") or [],
+        "_main_link": main.get("link"),
+        "_promo_id": promo["id"],
+    }

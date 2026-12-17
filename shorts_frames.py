@@ -424,6 +424,86 @@ def _scene_cta(img, data):
     _label(img, "НОВЫЙ ПРИЁМ ИИ КАЖДЫЙ ДЕНЬ", 800, size=32)
 
 
+# ── рубрика «ИИ-новости + кейс» ─────────────────────────────────────────────
+# Окно, в которое video_maker вписывает запись экрана кейса. Координаты общие:
+# кадр рисует рамку окна, а ffmpeg кладёт видео ровно внутрь неё.
+PROMO_SLOT = (64, 422, 592, 420)   # x, y, ширина, высота области под видео
+
+
+def _scene_headline(img, data):
+    """Новость: источник, заголовок по-русски и (если удалось) снимок оригинала.
+
+    Снимок заголовка — доказательство, что новость настоящая. Русский перевод
+    крупно — то, что зритель успевает прочитать."""
+    d = ImageDraw.Draw(img)
+    _label(img, data.get("label") or "НОВОСТЬ", 300)
+    src = (data.get("source") or "").strip()
+    if src:
+        f_src = font(26)
+        bb = d.textbbox((0, 0), src, font=f_src)
+        pw = (bb[2] - bb[0]) + 44
+        _pill(img, src, int((W - pw) / 2), 350, f_src,
+              fill=(*BLUE, 40), outline=BLUE, color=OFF_WHITE)
+
+    shot = data.get("shot")
+    has_shot = bool(shot and os.path.exists(shot))
+    card_top, card_bottom = 430, (770 if has_shot else 900)
+    _card(img, 48, card_top, W - 48, card_bottom, accent=GOLD)
+    f, lines, lh = _fit_lines(d, data.get("text", ""), W - 96 - 70,
+                              card_bottom - card_top - 50, (54, 48, 42, 37, 32, 28))
+    y = card_top + (card_bottom - card_top - len(lines) * lh) // 2
+    for ln in lines:
+        d.text((86, y), ln, font=f, fill=WHITE)
+        y += lh
+
+    if has_shot:
+        try:
+            im = Image.open(shot).convert("RGB")
+            k = min((W - 120) / im.width, 190 / im.height, 1.0)
+            im = im.resize((max(1, int(im.width * k)), max(1, int(im.height * k))),
+                           Image.LANCZOS)
+            x = (W - im.width) // 2
+            y0 = 800
+            d.rounded_rectangle((x - 6, y0 - 6, x + im.width + 6, y0 + im.height + 6),
+                                radius=10, fill=(255, 255, 255), outline=GOLD_DIM, width=2)
+            img.paste(im, (x, y0))
+            _label(img, "оригинал заголовка", y0 + im.height + 18, color=MUTED, size=22)
+        except Exception as e:
+            print("[FRAME] Снимок заголовка не вставился: %s" % e)
+
+
+def _scene_promo(img, data):
+    """Вставка «мой кейс»: окно, внутри которого идёт запись экрана автоматизации.
+
+    Само видео сюда не рисуется — его накладывает video_maker в PROMO_SLOT. Если
+    записи нет, внутри окна крупно пишется суть кейса, чтобы кадр не был пустым."""
+    _label(img, data.get("label") or "КАК ЭТО У МЕНЯ", 300)
+    sx, sy, sw, sh = PROMO_SLOT
+    bar = 54
+    x0, y0, x1, y1 = sx - 14, sy - bar - 10, sx + sw + 14, sy + sh + 14
+    win = Image.new("RGBA", (x1 - x0, y1 - y0), (0, 0, 0, 0))
+    wd = ImageDraw.Draw(win)
+    wd.rounded_rectangle((0, 0, x1 - x0 - 1, y1 - y0 - 1), radius=22,
+                         fill=(15, 20, 36, 250), outline=(*GOLD, 140), width=2)
+    wd.rounded_rectangle((0, 0, x1 - x0 - 1, bar + 18), radius=22, fill=(27, 34, 56, 255))
+    for i, c in enumerate([(237, 106, 94), (240, 190, 90), (108, 200, 130)]):
+        cx = 30 + i * 28
+        wd.ellipse((cx - 7, bar // 2 - 7, cx + 7, bar // 2 + 7), fill=(*c, 235))
+    wd.text((120, bar // 2 - 14), data.get("name") or "Моя автоматизация",
+            font=font(24), fill=(168, 180, 208))
+    img.paste(win, (x0, y0), win)
+
+    if not data.get("has_clip"):
+        _draw_block(img, data.get("text", ""), sy + sh // 2, max_w=sw - 60,
+                    max_h=sh - 60, sizes=(54, 48, 42, 36, 32), color=GOLD)
+        under = data.get("offer") or ""
+    else:
+        under = data.get("text") or ""
+    if under:
+        _draw_block(img, under, y1 + 90, max_h=150, sizes=(40, 36, 32, 28),
+                    color=OFF_WHITE)
+
+
 _SCENES = {
     "hook": _scene_hook,
     "text": _scene_text,
@@ -433,10 +513,12 @@ _SCENES = {
     "verdict": _scene_verdict,
     "choice": _scene_choice,
     "cta": _scene_cta,
+    "headline": _scene_headline,
+    "promo": _scene_promo,
 }
 
 # В этих сценах ведущая перекрыла бы содержание кадра — там её не рисуем.
-_NO_AVATAR = {"prompt", "steps", "choice"}
+_NO_AVATAR = {"prompt", "steps", "choice", "headline", "promo"}
 
 
 def render_scene(scene, rubric, episode, out_path, with_avatar=True, transparent=False):

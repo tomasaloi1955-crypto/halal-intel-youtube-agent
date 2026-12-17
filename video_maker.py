@@ -932,7 +932,8 @@ def _concat_list(items, path):
 
 
 def make_brand_shorts(scenes, rubric, episode, audio_path, output_path,
-                      slug="shorts", alignment=None, bg_queries=None):
+                      slug="shorts", alignment=None, bg_queries=None,
+                      spans=None, render_frames=None, clip_slot=None):
     """Собирает вертикальный ролик из фирменных кадров под готовую озвучку.
 
     scenes — список словарей вида {"kind": "prompt", "say": "...", ...}
@@ -952,8 +953,11 @@ def make_brand_shorts(scenes, rubric, episode, audio_path, output_path,
         print("[SHORTS] Пустой список сцен")
         return None
     os.makedirs(OUTPUT_DIR, exist_ok=True)
-    duration = get_media_duration(audio_path, default=25.0)
-    spans = scene_spans(scenes, duration, alignment)
+    # spans и render_frames задаёт формат «диалог» (dialog_show.py): там длительность
+    # каждой реплики известна точно, а кадры анимированы и рисуются по-своему.
+    if spans is None:
+        duration = get_media_duration(audio_path, default=25.0)
+        spans = scene_spans(scenes, duration, alignment)
     total = sum(d for _, d in spans)
 
     backgrounds = fetch_scene_backgrounds(bg_queries, len(scenes), slug)
@@ -961,13 +965,16 @@ def make_brand_shorts(scenes, rubric, episode, audio_path, output_path,
     if not layered:
         print("[SHORTS] Фото для фона нет — рисую на сплошном фирменном фоне")
 
-    # Кадр с промптом разворачивается в раскадровку печати, остальные идут как есть.
-    frames = []
-    for scene, (_, dur) in zip(scenes, spans):
-        for sub, sdur in _typing_subframes(scene, dur):
-            frames.append((sub, sdur))
-
-    rendered = []
+    if render_frames:
+        rendered = render_frames(scenes, spans, layered)
+        frames = []
+    else:
+        # Кадр с промптом разворачивается в раскадровку печати, остальные идут как есть.
+        frames = []
+        for scene, (_, dur) in zip(scenes, spans):
+            for sub, sdur in _typing_subframes(scene, dur):
+                frames.append((sub, sdur))
+        rendered = []
     for j, (scene, dur) in enumerate(frames):
         path = os.path.join(OUTPUT_DIR, f"{slug}_f{j:03d}.png")
         try:
@@ -1005,6 +1012,35 @@ def make_brand_shorts(scenes, rubric, episode, audio_path, output_path,
         cmd += ["-f", "concat", "-safe", "0", "-i", ov_list]
         parts.append("[0:v]setsar=1,fps=30,format=yuv420p[outv]")
         audio_idx = 1
+
+    # Записи экрана кейсов (сцены kind="promo" с полем clip) — поверх всего, ровно
+    # в окно, которое нарисовал кадр (shorts_frames.PROMO_SLOT), и только на время
+    # своей сцены. Запись короче сцены крутится по кругу, длиннее — обрезается.
+    clip_inputs = []
+    starts, acc = [], 0.0
+    for _, d in spans:
+        starts.append(acc)
+        acc += d
+    for sc, st, (_, d) in zip(scenes, starts, spans):
+        if sc.get("kind") == "promo" and sc.get("clip") and os.path.exists(sc["clip"]):
+            clip_inputs.append((sc["clip"], st, d))
+    if clip_inputs:
+        from shorts_frames import PROMO_SLOT
+        sx, sy, sw, sh = clip_slot or PROMO_SLOT
+        parts[-1] = parts[-1].replace("format=yuv420p[outv]", "format=yuv420p[base0]")
+        cur = "base0"
+        for k, (clip, st, d) in enumerate(clip_inputs):
+            idx = audio_idx + k
+            cmd += ["-stream_loop", "-1", "-i", clip]
+            parts.append(
+                f"[{idx}:v]scale={sw}:{sh}:force_original_aspect_ratio=decrease,"
+                f"setsar=1,fps=30,trim=duration={d:.3f},setpts=PTS-STARTPTS+{st:.3f}/TB[clip{k}]")
+            nxt = "outv" if k == len(clip_inputs) - 1 else f"base{k + 1}"
+            parts.append(
+                f"[{cur}][clip{k}]overlay=x={sx}+({sw}-overlay_w)/2:y={sy}+({sh}-overlay_h)/2:"
+                f"eof_action=pass:enable='between(t,{st:.3f},{st + d:.3f})',format=yuv420p[{nxt}]")
+            cur = nxt
+        audio_idx += len(clip_inputs)
 
     cmd += ["-i", audio_path,
             "-filter_complex", ";".join(parts),
