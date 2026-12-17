@@ -37,6 +37,8 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
           ELEVENLABS_VOICE_ID: ${{ secrets.ELEVENLABS_VOICE_ID }}
+          # «Нура и Тимур»: второй голос (Тимур). Нет секрета — берётся стандартный голос ElevenLabs.
+          ELEVENLABS_VOICE_ID_2: ${{ secrets.ELEVENLABS_VOICE_ID_2 }}
           PEXELS_API_KEY: ${{ secrets.PEXELS_API_KEY }}
           # Claude vision проверяет каждый стоковый кадр: человек в кадре — кадр не берём
           # (people_filter.py). Без ключа ни один стоковый кадр не пройдёт.
