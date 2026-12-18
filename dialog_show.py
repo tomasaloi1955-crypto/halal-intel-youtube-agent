@@ -31,9 +31,9 @@ OUTPUT_DIR = "output"
 # канала, женский) — это Нура, bait — второй голос (мужской) — Тимур.
 HOSTS = {
     "bit":  {"name": "Нура",  "color": (255, 120, 190), "eye": (255, 120, 200),
-             "female": True},
+             "female": True, "visor": (226, 62, 146)},
     "bait": {"name": "Тимур", "color": (46, 200, 255), "eye": (34, 211, 238),
-             "female": False},
+             "female": False, "visor": True},
 }
 
 # окно под запись экрана кейса: x, y, ширина, высота (видео вклеивает video_maker)
@@ -60,7 +60,8 @@ def _robot(who, talking):
     if key not in _ROBOTS:
         h = HOSTS[who]
         _ROBOTS[key] = draw_robot(h["color"], h["eye"], female=h["female"],
-                                  talking=talking, size=ROBOT_W)
+                                  talking=talking, size=ROBOT_W,
+                                  visor=h.get("visor", False))
     return _ROBOTS[key]
 
 

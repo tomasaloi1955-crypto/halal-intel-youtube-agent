@@ -47,9 +47,12 @@ def _glow(canvas, cx, cy, r, color):
     canvas.alpha_composite(layer)
 
 
-def robot(accent, eye, female=False, talking=False, size=300):
+def robot(accent, eye, female=False, talking=False, size=300, visor=False):
     """Верх робота (голова, плечи, руки к столу) на прозрачном фоне.
-    accent — цвет деталей, eye — цвет глаз. Возвращает RGBA шириной size."""
+    accent — цвет деталей, eye — цвет глаз (и рта). visor — вместо глаз
+    сплошной экран-визор, как у классических роботов: True — чёрный,
+    кортеж RGB — визор этого цвета.
+    Возвращает RGBA шириной size."""
     k = S
     c = Image.new("RGBA", (520 * k, 600 * k), (0, 0, 0, 0))
     d = ImageDraw.Draw(c)
@@ -92,17 +95,36 @@ def robot(accent, eye, female=False, talking=False, size=300):
     _fill(c, lambda dd, f, o=None, w=0: dd.rounded_rectangle(face, radius=62 * k, fill=f),
           SCREEN, face)
     d = ImageDraw.Draw(c)
-    # глаза
-    for ex in (206, 314):
-        _glow(c, ex * k, 228 * k, 44 * k, eye)
-        d.ellipse(R(ex - 22, 202, ex + 22, 254), fill=tuple(min(255, v + (60 if female else 120)) for v in eye))
-    if female:
+    if visor:
+        # визор: сплошная полоса поперёк лица (чёрная или цветная), чуть шире экрана
+        vb = R(116, 180, 404, 268)
+        vcol = (4, 5, 8) if visor is True else tuple(visor)
+        rim = accent if visor is True else tuple(min(255, v + 50) for v in vcol)
+        d.rounded_rectangle(vb, radius=44 * k, fill=vcol, outline=rim, width=4 * k)
+        # глянцевый блик: косая светлая полоса по верхней части визора
+        shine = Image.new("RGBA", c.size, (0, 0, 0, 0))
+        sd = ImageDraw.Draw(shine)
+        sd.polygon([tuple(R(176, 186)), tuple(R(236, 186)), tuple(R(196, 236)), tuple(R(150, 236))],
+                   fill=(255, 255, 255, 46))
+        sd.polygon([tuple(R(250, 186)), tuple(R(270, 186)), tuple(R(232, 232)), tuple(R(214, 232))],
+                   fill=(255, 255, 255, 30))
+        mask = Image.new("L", c.size, 0)
+        ImageDraw.Draw(mask).rounded_rectangle(vb, radius=44 * k, fill=255)
+        c.paste(Image.alpha_composite(c, shine), (0, 0), mask)
+        d = ImageDraw.Draw(c)
+    else:
+        # глаза
+        for ex in (206, 314):
+            _glow(c, ex * k, 228 * k, 44 * k, eye)
+            d.ellipse(R(ex - 22, 202, ex + 22, 254), fill=tuple(min(255, v + (60 if female else 120)) for v in eye))
+    if female and not visor:
         # ресницы — по три штриха над внешним краем глаз
         for ex, sgn in ((206, -1), (314, 1)):
             for i, (dx, dy) in enumerate(((10, -30), (22, -22), (30, -10))):
                 x0, y0 = ex + sgn * (dx - 4), 228 + dy + 2
                 x1, y1 = ex + sgn * (dx + 8), 228 + dy - 10
                 d.line(R(x0, y0, x1, y1), fill=(235, 240, 255), width=5 * k)
+    if female:
         # румянец
         for cx in (170, 350):
             blush = Image.new("RGBA", c.size, (0, 0, 0, 0))
