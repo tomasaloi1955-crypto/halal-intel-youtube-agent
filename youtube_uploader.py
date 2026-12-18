@@ -89,6 +89,9 @@ def upload_video(video_path, thumbnail_path, title, description, tags, is_shorts
                 "privacyStatus": "public",
                 "selfDeclaredMadeForKids": False,
                 "madeForKids": False,
+                # Метка YouTube «Изменённый или синтетический контент»: ролики делает ИИ
+                # (сценарий, голоса, картинка).
+                "containsSyntheticMedia": True,
             },
         }
 
