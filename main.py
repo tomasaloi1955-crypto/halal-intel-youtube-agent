@@ -21,6 +21,7 @@ from video_maker import (make_video, create_thumbnail, make_brand_shorts,
                          next_episode_number)
 from youtube_uploader import upload_video
 from tiktok_uploader import upload_to_tiktok
+import buffer_poster
 from threads_poster import post_once as threads_post_once, generate_post as generate_social_post
 from instagram_poster import post_once as instagram_post_once
 from content_schedule import (get_today_content_type, get_automation_topic,
@@ -94,9 +95,7 @@ def publish_shorts(content, slug):
     try:
         tags = content.get("tags", []) or []
         caption = content.get("title_shorts", "")[:150] + " " + " ".join(f"#{t.replace(' ', '')}" for t in tags[:5])
-        pid = upload_to_tiktok(video, caption=caption.strip())
-        if pid:
-            log.info(f"✅ TikTok: черновик отправлен (publish_id={pid})")
+        _publish_tiktok(video, caption.strip())
     except Exception as e:
         log.error(f"TikTok публикация: {e}")
 
@@ -188,14 +187,27 @@ def _finish_shorts(content, slug, video, episode, publish):
         tags = content.get("tags") or []
         caption = (content.get("title_shorts", "")[:150] + " " +
                    " ".join(f"#{t.replace(' ', '')}" for t in tags[:5]))
-        pid = upload_to_tiktok(video, caption=caption.strip())
-        if pid:
-            log.info(f"✅ TikTok: черновик отправлен (publish_id={pid})")
+        _publish_tiktok(video, caption.strip())
     except Exception as e:
         log.error(f"TikTok публикация: {e}")
 
     return vid_id
 
+
+
+def _publish_tiktok(video, caption):
+    """TikTok: если подключён Buffer (секрет BUFFER_API_KEY) — открытая публикация
+    через Buffer; иначе, как раньше, черновик через своё приложение TikTok."""
+    if buffer_poster.enabled():
+        pid = buffer_poster.post_tiktok(video, caption)
+        if pid:
+            log.info(f"✅ TikTok: Buffer опубликует ролик через пару минут (пост {pid})")
+            return pid
+        log.error("TikTok через Buffer не вышел — отправляю черновиком")
+    pid = upload_to_tiktok(video, caption=caption)
+    if pid:
+        log.info(f"✅ TikTok: черновик отправлен (publish_id={pid})")
+    return pid
 
 def _run_short(label, topic_desc, content, slug):
     """Общий хвост для всех новых рубрик: сгенерировали → опубликовали."""

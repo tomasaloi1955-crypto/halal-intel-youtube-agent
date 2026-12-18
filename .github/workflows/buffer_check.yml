@@ -1,0 +1,18 @@
+# Проверка подключения Buffer без публикации: ключ работает, TikTok-канал виден.
+# Запуск вручную: Actions → buffer_check → Run workflow.
+name: buffer_check
+on:
+  workflow_dispatch:
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install requests
+      - run: python buffer_poster.py
+        env:
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+          BUFFER_TIKTOK_CHANNEL: ${{ secrets.BUFFER_TIKTOK_CHANNEL }}
