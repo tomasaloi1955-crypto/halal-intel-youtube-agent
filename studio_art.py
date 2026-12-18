@@ -47,9 +47,11 @@ def _glow(canvas, cx, cy, r, color):
     canvas.alpha_composite(layer)
 
 
-def robot(accent, eye, female=False, talking=False, size=300):
+def robot(accent, eye, female=False, talking=False, size=300, visor=False):
     """Верх робота (голова, плечи, руки к столу) на прозрачном фоне.
-    accent — цвет деталей, eye — цвет глаз. Возвращает RGBA шириной size."""
+    accent — цвет деталей, eye — цвет глаз (и рта). visor=True — вместо глаз
+    сплошной чёрный экран-визор, как у классических роботов.
+    Возвращает RGBA шириной size."""
     k = S
     c = Image.new("RGBA", (520 * k, 600 * k), (0, 0, 0, 0))
     d = ImageDraw.Draw(c)
@@ -92,10 +94,26 @@ def robot(accent, eye, female=False, talking=False, size=300):
     _fill(c, lambda dd, f, o=None, w=0: dd.rounded_rectangle(face, radius=62 * k, fill=f),
           SCREEN, face)
     d = ImageDraw.Draw(c)
-    # глаза
-    for ex in (206, 314):
-        _glow(c, ex * k, 228 * k, 44 * k, eye)
-        d.ellipse(R(ex - 22, 202, ex + 22, 254), fill=tuple(min(255, v + (60 if female else 120)) for v in eye))
+    if visor:
+        # визор: сплошная чёрная полоса поперёк лица, чуть шире экрана
+        vb = R(116, 180, 404, 268)
+        d.rounded_rectangle(vb, radius=44 * k, fill=(4, 5, 8), outline=accent, width=4 * k)
+        # глянцевый блик: косая светлая полоса по верхней части визора
+        shine = Image.new("RGBA", c.size, (0, 0, 0, 0))
+        sd = ImageDraw.Draw(shine)
+        sd.polygon([tuple(R(176, 186)), tuple(R(236, 186)), tuple(R(196, 236)), tuple(R(150, 236))],
+                   fill=(255, 255, 255, 46))
+        sd.polygon([tuple(R(250, 186)), tuple(R(270, 186)), tuple(R(232, 232)), tuple(R(214, 232))],
+                   fill=(255, 255, 255, 30))
+        mask = Image.new("L", c.size, 0)
+        ImageDraw.Draw(mask).rounded_rectangle(vb, radius=44 * k, fill=255)
+        c.paste(Image.alpha_composite(c, shine), (0, 0), mask)
+        d = ImageDraw.Draw(c)
+    else:
+        # глаза
+        for ex in (206, 314):
+            _glow(c, ex * k, 228 * k, 44 * k, eye)
+            d.ellipse(R(ex - 22, 202, ex + 22, 254), fill=tuple(min(255, v + (60 if female else 120)) for v in eye))
     if female:
         # ресницы — по три штриха над внешним краем глаз
         for ex, sgn in ((206, -1), (314, 1)):
