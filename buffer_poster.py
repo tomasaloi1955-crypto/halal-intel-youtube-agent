@@ -92,8 +92,16 @@ def upload_video(video_path, org_id):
         r = requests.post(UPLOADS, headers=headers, data=f.read(), timeout=600)
     if r.status_code not in (200, 201):
         raise RuntimeError(f"Buffer загрузка видео: {r.status_code} {r.text[:300]}")
-    asset = r.json()
-    return asset["id"], asset.get("status")
+    try:
+        asset = r.json() or {}
+    except ValueError:
+        asset = {}
+    if isinstance(asset.get("asset"), dict):
+        asset = asset["asset"]
+    aid = asset.get("id") or r.headers.get("Location", "").rstrip("/").split("/")[-1]
+    if not aid:
+        raise RuntimeError(f"Buffer не вернул id видео: {r.status_code} {r.text[:300]}")
+    return aid, asset.get("status")
 
 
 def _wait_ready(asset_id, org_id, status):
@@ -105,10 +113,10 @@ def _wait_ready(asset_id, org_id, status):
         time.sleep(wait)
         waited += wait
         wait = min(wait * 2, 60)
-        d = _gql("query { assets(input: { organizationId: %s, ids: [%s] }) { id status } }"
-                 % (_q(org_id), _q(asset_id)))
-        items = d.get("assets") or []
-        status = items[0]["status"] if items else status
+        d = _gql("query { assets(input: { organizationId: %s, ids: [%s] })"
+                 " { edges { node { id status } } } }" % (_q(org_id), _q(asset_id)))
+        edges = (d.get("assets") or {}).get("edges") or []
+        status = edges[0]["node"]["status"] if edges else status
 
 
 def post_tiktok(video_path, caption, delay_min=3):
@@ -135,10 +143,11 @@ def post_tiktok(video_path, caption, delay_min=3):
         mutation = (
             "mutation { createPost(input: {"
             f" text: {_q(caption[:2200])}, channelId: {_q(ch['id'])},"
-            " schedulingType: automatic, mode: customScheduled,"
+            " schedulingType: automatic, mode: customScheduled, needsApproval: false,"
+            " metadata: { tiktok: { isAiGenerated: true } },"
             f" dueAt: {_q(due_s)},"
             f" assets: [{{ video: {{ id: {_q(asset_id)}, metadata: {{ thumbnailOffset: 2000 }} }} }}]"
-            " }) { ... on PostActionSuccess { post { id dueAt } }"
+            " }) { ... on PostActionSuccess { post { id dueAt status } }"
             " ... on MutationError { message } } }"
         )
         d = _gql(mutation)
@@ -152,6 +161,12 @@ def post_tiktok(video_path, caption, delay_min=3):
     except Exception as e:
         print(f"[BUFFER] Ошибка публикации: {e}")
         return None
+
+
+def post_status(post_id):
+    """Статус поста в Buffer: scheduled / sending / sent / error и ссылка на ролик."""
+    d = _gql("query { post(input: { id: %s }) { id status sentAt externalLink dueAt } }" % _q(post_id))
+    return d["post"]
 
 
 def check():
