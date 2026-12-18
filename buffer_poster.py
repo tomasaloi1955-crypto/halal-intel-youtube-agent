@@ -57,16 +57,26 @@ def channels(org_id):
     return d["channels"]
 
 
-def find_tiktok():
-    """(organization_id, channel) TikTok-канала в Buffer или (None, None)."""
-    wanted = os.getenv("BUFFER_TIKTOK_CHANNEL", "").strip()
+def find_channel(service, env_var=""):
+    """(organization_id, channel) канала нужной соцсети в Buffer или (None, None)."""
+    wanted = os.getenv(env_var, "").strip() if env_var else ""
     for org in organizations():
         for ch in channels(org["id"]):
             if wanted and ch["id"] == wanted:
                 return org["id"], ch
-            if not wanted and "tiktok" in str(ch.get("service", "")).lower():
+            if not wanted and service in str(ch.get("service", "")).lower():
                 return org["id"], ch
     return None, None
+
+
+def find_tiktok():
+    """(organization_id, channel) TikTok-канала в Buffer или (None, None)."""
+    return find_channel("tiktok", "BUFFER_TIKTOK_CHANNEL")
+
+
+def find_instagram():
+    """(organization_id, channel) Instagram-канала в Buffer или (None, None)."""
+    return find_channel("instagram", "BUFFER_INSTAGRAM_CHANNEL")
 
 
 def _q(s):
@@ -119,32 +129,42 @@ def _wait_ready(asset_id, org_id, status):
         status = edges[0]["node"]["status"] if edges else status
 
 
-def post_tiktok(video_path, caption, delay_min=3):
+# Метка «создано ИИ» и формат поста для каждой соцсети (поля из схемы API Buffer).
+_METADATA = {
+    "tiktok": "{ tiktok: { isAiGenerated: true } }",
+    "instagram": "{ instagram: { type: reel, shouldShareToFeed: true, isAiGenerated: true } }",
+}
+_NAMES = {"tiktok": "TikTok", "instagram": "Instagram"}
+
+
+def _post_video(service, video_path, caption, delay_min=3):
     """
-    Публикует ролик в TikTok через Buffer: Buffer сам выкладывает его через
-    delay_min минут. Возвращает id поста в Buffer или None. Не роняет автопилот.
+    Публикует вертикальный ролик через Buffer в соцсеть service: Buffer сам
+    выкладывает его через delay_min минут. Возвращает id поста в Buffer или None.
+    Не роняет автопилот.
     """
+    name = _NAMES[service]
     if not enabled():
         return None
     try:
         if not os.path.exists(video_path):
             print(f"[BUFFER] Нет файла: {video_path}")
             return None
-        org_id, ch = find_tiktok()
+        org_id, ch = find_channel(service, f"BUFFER_{service.upper()}_CHANNEL")
         if not ch:
-            print("[BUFFER] В Buffer не найден подключённый TikTok-канал.")
+            print(f"[BUFFER] В Buffer не найден подключённый {name}-канал.")
             return None
         asset_id, status = upload_video(video_path, org_id)
         _wait_ready(asset_id, org_id, status)
         due = (dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=delay_min))
         due_s = due.strftime("%Y-%m-%dT%H:%M:%S.000Z")
         # Значения вписаны в запрос напрямую (строки — в кавычках JSON, они же
-        # валидны для GraphQL; enum-значения automatic/customScheduled — без кавычек).
+        # валидны для GraphQL; enum-значения automatic/customScheduled/reel — без кавычек).
         mutation = (
             "mutation { createPost(input: {"
             f" text: {_q(caption[:2200])}, channelId: {_q(ch['id'])},"
             " schedulingType: automatic, mode: customScheduled, needsApproval: false,"
-            " metadata: { tiktok: { isAiGenerated: true } },"
+            f" metadata: {_METADATA[service]},"
             f" dueAt: {_q(due_s)},"
             f" assets: [{{ video: {{ id: {_q(asset_id)}, metadata: {{ thumbnailOffset: 2000 }} }} }}]"
             " }) { ... on PostActionSuccess { post { id dueAt status } }"
@@ -153,14 +173,23 @@ def post_tiktok(video_path, caption, delay_min=3):
         d = _gql(mutation)
         res = d["createPost"]
         if res.get("message"):
-            print(f"[BUFFER] Пост не создан: {res['message']}")
+            print(f"[BUFFER] {name}: пост не создан: {res['message']}")
             return None
         pid = res["post"]["id"]
-        print(f"[BUFFER] TikTok: пост поставлен на {due_s} ({ch.get('name')}), id={pid}")
+        print(f"[BUFFER] {name}: пост поставлен на {due_s} ({ch.get('name')}), id={pid}")
         return pid
     except Exception as e:
-        print(f"[BUFFER] Ошибка публикации: {e}")
+        print(f"[BUFFER] {name}: ошибка публикации: {e}")
         return None
+
+
+def post_tiktok(video_path, caption, delay_min=3):
+    return _post_video("tiktok", video_path, caption, delay_min)
+
+
+def post_instagram(video_path, caption, delay_min=3):
+    """Reels в Instagram (профессиональный аккаунт, подключённый в Buffer)."""
+    return _post_video("instagram", video_path, caption, delay_min)
 
 
 def post_status(post_id):
@@ -180,6 +209,8 @@ def check():
                 print(f"[BUFFER] Канал: {ch.get('service')} — {ch.get('name')} (id {ch['id']})")
         org_id, ch = find_tiktok()
         print("[BUFFER] TikTok найден ✅" if ch else "[BUFFER] TikTok в Buffer не подключён ❌")
+        _, ig = find_instagram()
+        print("[BUFFER] Instagram найден ✅" if ig else "[BUFFER] Instagram в Buffer не подключён")
         return bool(ch)
     except Exception as e:
         print(f"[BUFFER] Проверка не прошла: {e}")
