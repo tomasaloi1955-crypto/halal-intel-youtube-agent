@@ -94,7 +94,36 @@
   ],
   "drafts": [],
   "pending": [],
-  "queue": [],
+  "queue": [
+    {
+      "id": "20261218_030023_12b2",
+      "kind": "lesson",
+      "day": null,
+      "texts": {
+        "hook": "ЖИ - ШИ пиши с буквой И",
+        "title": "ЖИ-ШИ пиши с буквой И: простое правило без ошибок",
+        "caption": "Разбираем правило ЖИ-ШИ для детей. Учимся писать правильно на простых примерах вместе с учительницей Марьям из школы Tamra.\n\nВедёт Марьям, учительница Tamra School.\nПопробуйте неделю бесплатно, ссылка в профиле.",
+        "hashtags": [
+          "#русскийязык",
+          "#школа",
+          "#учеба",
+          "#tamra",
+          "#tamraschool",
+          "#урокзаминуту",
+          "#онлайншкола"
+        ],
+        "subtitles": []
+      },
+      "video_file_id": "BAACAgIAAxkDAAPTaySiCWgHkDgfuxCel94T2WqYvRIAAvK1AALKlSBJi1R6FKY1laI9BA",
+      "media": [],
+      "notes": [],
+      "lesson": {
+        "rubric": "minute",
+        "subject": "russian",
+        "topic": "ЖИ-ШИ пиши с буквой И"
+      }
+    }
+  ],
   "publish_hour": 19,
   "last_publish_date": "2026-12-17",
   "last_fail_notice": "2026-10-19",
@@ -102,11 +131,12 @@
   "tg_channel": null,
   "lessons": {
     "cursor": {
-      "n": 2,
-      "minute": 1,
+      "n": 3,
+      "minute": 2,
       "math": 1,
-      "puzzle": 1
+      "puzzle": 1,
+      "russian": 1
     },
-    "last_date": "2026-12-17"
+    "last_date": "2026-12-18"
   }
 }
