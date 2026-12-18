@@ -116,12 +116,14 @@ def _upload_bytes(upload_url, video_path, size):
     return r.status_code in (200, 201, 206)
 
 
-def upload_to_tiktok(video_path, caption="", direct_post=False, account=""):
+def upload_to_tiktok(video_path, caption="", direct_post=False, account="", ai_generated=False):
     """
     Публикует вертикальный mp4 в TikTok.
     direct_post=False → видео уходит в черновики/inbox (работает до аудита приложения).
     direct_post=True  → прямой публичный пост (нужен пройденный аудит + scope video.publish).
     account="TAMRA_" → публикует во второй аккаунт (см. _token_file/_client).
+    ai_generated=True → метка TikTok «Создано с помощью ИИ» (is_aigc). Ставится только при прямом
+    посте: у черновика (inbox) такого поля нет, метку включают в приложении перед публикацией.
     Возвращает publish_id или None. Никогда не роняет автопилот (все ошибки логируются).
     """
     try:
@@ -149,6 +151,7 @@ def upload_to_tiktok(video_path, caption="", direct_post=False, account=""):
                     "title": caption[:2200],
                     "privacy_level": "PUBLIC_TO_EVERYONE",
                     "disable_comment": False,
+                    **({"is_aigc": True} if ai_generated else {}),
                 },
                 "source_info": source_info,
             }
