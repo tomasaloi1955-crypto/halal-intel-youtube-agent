@@ -95,6 +95,8 @@ def post_once(content=None, video_id=None):
     try:
         from contact import with_contact
         text = with_contact(_chat(_SYS, _prompt(content, video_url))[:3900])
+        # Метка ИИ: своей метки в Telegram нет, поэтому строкой в конце поста
+        text += "\n\n🤖 Выпуск создан с помощью ИИ"
     except Exception as e:
         print(f"[TG-КАНАЛ] Ошибка генерации: {e}")
         _tg_alert(f"СБОЙ разбора для Telegram-канала: {str(e)[:200]}")
