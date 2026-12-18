@@ -70,6 +70,10 @@ def upload_video(video_path, thumbnail_path, title, description, tags, is_shorts
     try:
         youtube = get_youtube_service()
 
+        # Полная ссылка на личку автора — в каждом описании
+        from contact import with_contact
+        description = with_contact(description)
+
         # Shorts need #Shorts in title/description
         if is_shorts:
             if "#Shorts" not in title:

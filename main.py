@@ -198,6 +198,8 @@ def _finish_shorts(content, slug, video, episode, publish):
 def _publish_tiktok(video, caption):
     """TikTok: если подключён Buffer (секрет BUFFER_API_KEY) — открытая публикация
     через Buffer; иначе, как раньше, черновик через своё приложение TikTok."""
+    from contact import with_contact
+    caption = with_contact(caption)
     if buffer_poster.enabled():
         pid = buffer_poster.post_tiktok(video, caption)
         if pid:

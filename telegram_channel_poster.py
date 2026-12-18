@@ -93,7 +93,8 @@ def post_once(content=None, video_id=None):
 
     video_url = f"https://youtube.com/shorts/{video_id}" if video_id else None
     try:
-        text = _chat(_SYS, _prompt(content, video_url))[:3900]
+        from contact import with_contact
+        text = with_contact(_chat(_SYS, _prompt(content, video_url))[:3900])
     except Exception as e:
         print(f"[TG-КАНАЛ] Ошибка генерации: {e}")
         _tg_alert(f"СБОЙ разбора для Telegram-канала: {str(e)[:200]}")
