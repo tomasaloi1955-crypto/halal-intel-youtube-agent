@@ -1,0 +1,29 @@
+# Разовая проверка без публикации: поля Instagram в API Buffer и подключённые каналы.
+name: tiktok_whoami
+on:
+  push:
+    branches: [tiktok-whoami]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install requests
+      - run: |
+          python - <<'PY'
+          import json, buffer_poster as b
+          b.check()
+          def t(name):
+              try:
+                  d = b._gql('query { __type(name: %s) { name kind inputFields { name type { name kind ofType { name kind ofType { name kind } } } } enumValues { name } } }' % json.dumps(name))
+                  print("TYPE", name, json.dumps(d.get("__type"), ensure_ascii=False))
+              except Exception as e:
+                  print("TYPE_ERR", name, str(e)[:400])
+          for n in ["InstagramPostMetadataInput","InstagramPostType","PostType","InstagramPostTypeInput","Service"]:
+              t(n)
+          PY
+        env:
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
