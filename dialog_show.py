@@ -31,7 +31,7 @@ OUTPUT_DIR = "output"
 # канала, женский) — это Нура, bait — второй голос (мужской) — Тимур.
 HOSTS = {
     "bit":  {"name": "Нура",  "color": (255, 120, 190), "eye": (255, 120, 200),
-             "female": True},
+             "female": True, "visor": (226, 62, 146)},
     "bait": {"name": "Тимур", "color": (46, 200, 255), "eye": (34, 211, 238),
              "female": False, "visor": True},
 }
