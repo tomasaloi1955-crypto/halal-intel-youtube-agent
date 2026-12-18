@@ -60,6 +60,22 @@ def instagram_reel(video_path, caption, thumb_offset_ms=500):
     return pub.json().get("id")
 
 
+# Метка «сделано с ИИ» (правила YouTube, TikTok и Instagram для синтетического контента):
+# учителя Tamra и голос в роликах сгенерированы. Выключить: TAMRA_AI_LABEL=off.
+AI_NOTE = "🤖 Видео сделано с помощью ИИ."
+
+
+def ai_label():
+    return _env("TAMRA_AI_LABEL").lower() not in ("off", "0", "false", "no")
+
+
+def _with_ai_note(caption, limit):
+    """Для площадок, где в API нет поля-метки (Instagram, Telegram): строка в конце подписи."""
+    if not ai_label():
+        return caption[:limit]
+    return caption[:limit - len(AI_NOTE) - 3].rstrip() + "\n\n" + AI_NOTE
+
+
 def youtube_short(video_path, title, description, tags, token_json=None, thumb=None):
     raw = token_json or _env("TAMRA_YOUTUBE_TOKEN_JSON")
     if not raw:
@@ -80,7 +96,9 @@ def youtube_short(video_path, title, description, tags, token_json=None, thumb=N
                     "tags": [t.lstrip("#") for t in tags][:30],
                     "categoryId": "27",  # Education
                     "defaultLanguage": "ru"},
-        "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": False},
+        # containsSyntheticMedia — галочка YouTube «изменённый или синтетический контент»
+        "status": {"privacyStatus": "public", "selfDeclaredMadeForKids": False,
+                   "containsSyntheticMedia": ai_label()},
     }
     req = yt.videos().insert(part="snippet,status", body=body,
                              media_body=MediaFileUpload(video_path, mimetype="video/mp4", resumable=True))
@@ -101,7 +119,8 @@ def tiktok(video_path, caption):
     if not _valid_access_token("TAMRA_"):
         return None
     direct = _env("TAMRA_TIKTOK_DIRECT_POST").lower() in ("1", "true", "yes")
-    pid = upload_to_tiktok(video_path, caption=caption, direct_post=direct, account="TAMRA_")
+    pid = upload_to_tiktok(video_path, caption=caption, direct_post=direct, account="TAMRA_",
+                           ai_generated=ai_label())
     if not pid:
         raise RuntimeError("TikTok не принял видео (подробности в логе)")
     return pid
@@ -134,14 +153,14 @@ def publish_all(video_path, texts, caption, yt_token=None, thumb=None, tg_channe
     """Публикует во все настроенные площадки. Возвращает {площадка: строка-итог для Telegram}."""
     tags = texts.get("hashtags", [])
     jobs = [
-        ("Instagram", lambda: instagram_reel(video_path, caption),
+        ("Instagram", lambda: instagram_reel(video_path, _with_ai_note(caption, 2200)),
          lambda r: "опубликовано"),
         ("YouTube", lambda: youtube_short(video_path, texts["title"], caption, tags, yt_token, thumb),
          lambda r: f"https://youtube.com/shorts/{r}"),
         ("TikTok", lambda: tiktok(video_path, caption),
          lambda r: ("опубликовано" if _env("TAMRA_TIKTOK_DIRECT_POST").lower() in ("1", "true", "yes")
                     else "в черновиках — открой TikTok и нажми «Опубликовать»")),
-        ("Telegram", lambda: telegram_channel(video_path, caption, tg_channel),
+        ("Telegram", lambda: telegram_channel(video_path, _with_ai_note(caption, 1024), tg_channel),
          lambda r: r if r.startswith("http") else "опубликовано"),
     ]
     results = {}
