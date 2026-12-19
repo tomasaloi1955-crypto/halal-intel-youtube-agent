@@ -1,0 +1,42 @@
+# Подключение бота заявок к функции в Supabase. Ничего не публикует.
+# Ключ бота берётся из секрета LEADS_BOT_TOKEN и уходит только в Telegram
+# (setWebhook): дальше Telegram сам передаёт его функции в заголовке.
+name: leads_bot_setup
+on:
+  push:
+    branches: [leads-bot-setup]
+  workflow_dispatch: {}
+jobs:
+  setup:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Подключить вебхук и описание бота
+        env:
+          TOKEN: ${{ secrets.LEADS_BOT_TOKEN }}
+          NOTIFY: ${{ secrets.TELEGRAM_ALERT_CHAT_ID }}
+        run: |
+          python3 - <<'PY'
+          import json, os, urllib.request
+          tok, notify = os.environ["TOKEN"].strip(), os.environ["NOTIFY"].strip()
+          assert tok and notify, "нет LEADS_BOT_TOKEN или TELEGRAM_ALERT_CHAT_ID"
+          def call(m, **p):
+              req = urllib.request.Request(f"https://api.telegram.org/bot{tok}/{m}",
+                    data=json.dumps(p).encode(), headers={"Content-Type": "application/json"})
+              return json.load(urllib.request.urlopen(req, timeout=30))
+          me = call("getMe")["result"]
+          print("BOT_USERNAME", me["username"])
+          url = "https://ivqozqncisixbkkkgshj.supabase.co/functions/v1/leads-bot?notify=" + notify
+          print("WEBHOOK", call("setWebhook", url=url, secret_token=tok.replace(":", "_", 1),
+                allowed_updates=["message", "callback_query"], drop_pending_updates=True))
+          print("CMD", call("setMyCommands", commands=[{"command": "start", "description": "Оставить заявку на автоматизацию"}]))
+          print("DESC", call("setMyDescription", description="Бот-помощник по автоматизации бизнеса: за минуту поймём, что можно отдать роботам, и запишем на бесплатный разбор 15 минут."))
+          print("SHORT", call("setMyShortDescription", short_description="Заявки на автоматизацию бизнеса: боты, запись клиентов, автопостинг."))
+          info = call("getWebhookInfo")["result"]
+          print("INFO pending", info.get("pending_update_count"), "error", info.get("last_error_message"))
+          # Проверка, что функция отвечает и отклоняет чужие запросы
+          try:
+              urllib.request.urlopen(urllib.request.Request(url, data=b"{}", method="POST"), timeout=60)
+              print("FUNC без ключа: пропустила (плохо)")
+          except urllib.error.HTTPError as e:
+              print("FUNC без ключа:", e.code)
+          PY
