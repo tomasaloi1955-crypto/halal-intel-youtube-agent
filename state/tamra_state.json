@@ -105,7 +105,37 @@
   ],
   "drafts": [],
   "pending": [],
-  "queue": [],
+  "queue": [
+    {
+      "id": "20261219_030012_531e",
+      "kind": "lesson",
+      "day": null,
+      "texts": {
+        "hook": "Тест Tamra находит пробелы",
+        "title": "Как тест Tamra находит пробелы в знаниях ребёнка",
+        "caption": "Узнайте, как адаптивный тест в исламской онлайн-школе Tamra находит и закрывает пробелы в знаниях детей без стресса.\n\nВедёт Хадижа, учительница Tamra School.\nПопробуйте неделю бесплатно, ссылка в профиле.",
+        "hashtags": [
+          "#tamra",
+          "#дети",
+          "#учеба",
+          "#родители",
+          "#tamraschool",
+          "#семейноеобучение",
+          "#онлайншкола"
+        ],
+        "subtitles": []
+      },
+      "video_file_id": "BAACAgIAAxkDAAPXayXzeimr6WW_3OVQYjWSnae0-hsAAuy8AALWFTFJaoMEWy3h4h49BA",
+      "media": [],
+      "notes": [],
+      "lesson": {
+        "rubric": "parents",
+        "subject": "parents",
+        "topic": "Как тест Tamra находит пробелы в знаниях ребёнка"
+      },
+      "slot": "2026-12-19"
+    }
+  ],
   "publish_hour": 19,
   "last_publish_date": "2026-12-18",
   "last_fail_notice": "2026-10-19",
@@ -113,13 +143,14 @@
   "tg_channel": null,
   "lessons": {
     "cursor": {
-      "n": 3,
+      "n": 4,
       "minute": 2,
       "math": 1,
       "puzzle": 1,
-      "russian": 1
+      "russian": 1,
+      "parents": 1
     },
-    "last_date": "2026-12-18"
+    "last_date": "2026-12-19"
   },
   "meta_refresh_check": "2026-12-19"
 }
