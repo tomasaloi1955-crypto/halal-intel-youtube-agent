@@ -116,7 +116,38 @@ def youtube_short(video_path, title, description, tags, token_json=None, thumb=N
     return resp["id"]
 
 
+def _buffer_channel(service):
+    """Канал школы Tamra в Buffer: первый канал площадки, кроме TikTok «Халяль Интеллидженс».
+    Можно закрепить секретом TAMRA_BUFFER_TIKTOK / TAMRA_BUFFER_INSTAGRAM (id канала)."""
+    import buffer_poster
+    if not buffer_poster.enabled():
+        return None, None
+    wanted = _env(f"TAMRA_BUFFER_{service.upper()}")
+    if wanted:
+        for org in buffer_poster.organizations():
+            for ch in buffer_poster.channels(org["id"]):
+                if ch["id"] == wanted:
+                    return org["id"], ch
+        return None, None
+    halal = _env("BUFFER_TIKTOK_CHANNEL") or buffer_poster.HALAL_TIKTOK
+    return buffer_poster.find_channel(service, exclude=(halal,))
+
+
+def via_buffer(service, video_path, caption):
+    """Открытая публикация через Buffer (у Buffer приложения TikTok и Instagram проверены).
+    None — канала школы в Buffer нет."""
+    import buffer_poster
+    org_id, ch = _buffer_channel(service)
+    if not ch:
+        return None
+    buffer_poster.post_video(video_path, caption, org_id, ch, ai_generated=ai_label())
+    return ch.get("name") or "канал"
+
+
 def tiktok(video_path, caption):
+    name = via_buffer("tiktok", video_path, caption)
+    if name:
+        return f"buffer:{name}"
     from tiktok_uploader import upload_to_tiktok, _valid_access_token
     if not _valid_access_token("TAMRA_"):
         return None
@@ -178,18 +209,23 @@ def publish_all(video_path, texts, caption, yt_token=None, thumb=None, tg_channe
 
     def instagram():
         ig_caption = _with_ai_note(caption, 2200)
+        name = via_buffer("instagram", video_path, ig_caption)
+        if name:
+            return f"buffer:{name}"
         if ig:
             return socials.instagram_reel_by_url(ig, url(), ig_caption)
         return instagram_reel(video_path, ig_caption)  # ключи из секретов (старый способ)
 
     jobs = [
-        ("Instagram", instagram, lambda r: "опубликовано"),
+        ("Instagram", instagram,
+         lambda r: (f"выйдет через пару минут (@{r[7:]})" if str(r).startswith("buffer:") else "опубликовано")),
         ("YouTube", lambda: youtube_short(video_path, texts["title"], caption, tags, yt_token, thumb),
          lambda r: f"https://youtube.com/shorts/{r}"),
         ("Threads", lambda: th and socials.threads_video(th, url(), _threads_text(texts, caption)),
          lambda r: "опубликовано"),
         ("TikTok", lambda: tiktok(video_path, caption),
-         lambda r: ("опубликовано" if _env("TAMRA_TIKTOK_DIRECT_POST").lower() in ("1", "true", "yes")
+         lambda r: (f"выйдет через пару минут (@{r[7:]})" if str(r).startswith("buffer:")
+                    else "опубликовано" if _env("TAMRA_TIKTOK_DIRECT_POST").lower() in ("1", "true", "yes")
                     else "в черновиках — открой TikTok и нажми «Опубликовать»")),
         ("Telegram", lambda: telegram_channel(video_path, _with_ai_note(caption, 1024), tg_channel),
          lambda r: r if r.startswith("http") else "опубликовано"),

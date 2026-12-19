@@ -85,6 +85,10 @@ jobs:
           # Instagram и Threads забирают ролик по ссылке: бот кладёт его на время в релиз
           # «tamra-media» этого репозитория и сразу удаляет (tamra/socials.py)
           GITHUB_TOKEN: ${{ github.token }}
+          # TikTok и Instagram школы — через Buffer (открытая публикация); каналы школы — любые,
+          # кроме TikTok «Халяль Интеллидженс» (см. tamra/publish.py: _buffer_channel)
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+          BUFFER_TIKTOK_CHANNEL: ${{ secrets.BUFFER_TIKTOK_CHANNEL }}
         run: |
           if [ -z "$TAMRA_TG_TOKEN" ]; then echo "TAMRA_TG_TOKEN не задан — пропуск"; exit 0; fi
           git config user.name "tamra-bot"

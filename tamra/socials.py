@@ -269,18 +269,30 @@ class PublicFile:
         return False
 
 
+def _buffer_names():
+    """Имена каналов школы в Buffer (TikTok, Instagram) или None."""
+    try:
+        from tamra.publish import _buffer_channel
+        return tuple((_buffer_channel(s)[1] or {}).get("name") for s in ("tiktok", "instagram"))
+    except Exception as e:
+        print(f"[TAMRA] Buffer недоступен: {e}")
+        return None, None
+
+
 def status_text(st):
     """Что подключено — для команды «площадки»."""
     ig, th, tt = get(st, "ig"), get(st, "threads"), get(st, "tiktok")
     ch = st.get("tg_channel")
     yt = bool(st.get("yt_token_enc") or os.getenv("TAMRA_YOUTUBE_TOKEN_JSON"))
     ig_env = bool(os.getenv("TAMRA_IG_USER_ID") and os.getenv("TAMRA_IG_ACCESS_TOKEN"))
+    bt, bi = _buffer_names()
     rows = [
         ("YouTube", "✅ подключён" if yt else "❌ нет — напиши «ютуб»"),
-        ("Instagram", f"✅ @{ig.get('username')}" if ig else "✅ из секретов" if ig_env
+        ("Instagram", f"✅ @{bi} (через Buffer)" if bi else f"✅ @{ig.get('username')}" if ig else "✅ из секретов" if ig_env
          else "❌ нет — напиши «инста»"),
         ("Threads", f"✅ @{th.get('username')}" if th else "❌ нет — напиши «тредс»"),
-        ("TikTok", (f"✅ {tt.get('name') or 'подключён'} (ролик уходит в черновики TikTok)" if tt
+        ("TikTok", (f"✅ @{bt} (через Buffer)" if bt
+                    else f"✅ {tt.get('name') or 'подключён'} (ролик уходит в черновики TikTok)" if tt
                     else "❌ нет — напиши «тикток»")),
         ("Telegram", f"✅ «{ch['title']}»" if ch else "❌ нет — напиши «канал»"),
     ]

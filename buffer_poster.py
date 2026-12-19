@@ -57,9 +57,14 @@ def channels(org_id):
     return d["channels"]
 
 
+# TikTok «Халяль Интеллидженс» в Buffer (thomasala0). Закреплён, чтобы после подключения в Buffer
+# TikTok школы Tamra автопилот не начал публиковать туда (раньше брался первый TikTok в списке).
+HALAL_TIKTOK = "6b2530fdb77058c0400f643e"
+
+
 def find_tiktok():
     """(organization_id, channel) TikTok-канала в Buffer или (None, None)."""
-    wanted = os.getenv("BUFFER_TIKTOK_CHANNEL", "").strip()
+    wanted = os.getenv("BUFFER_TIKTOK_CHANNEL", "").strip() or HALAL_TIKTOK
     for org in organizations():
         for ch in channels(org["id"]):
             if wanted and ch["id"] == wanted:
@@ -117,6 +122,48 @@ def _wait_ready(asset_id, org_id, status):
                  " { edges { node { id status } } } }" % (_q(org_id), _q(asset_id)))
         edges = (d.get("assets") or {}).get("edges") or []
         status = edges[0]["node"]["status"] if edges else status
+
+
+def find_channel(service, exclude=()):
+    """(organization_id, channel) первого канала нужной площадки (tiktok, instagram, threads…),
+    кроме каналов из exclude; или (None, None)."""
+    for org in organizations():
+        for ch in channels(org["id"]):
+            if ch["id"] in exclude:
+                continue
+            if service in str(ch.get("service", "")).lower():
+                return org["id"], ch
+    return None, None
+
+
+def post_video(video_path, caption, org_id, ch, ai_generated=True, delay_min=3):
+    """Ролик в любой канал Buffer (TikTok, Instagram Reels, Threads). Возвращает id поста.
+    В отличие от post_tiktok бросает исключение — вызывающий сам пишет ошибку."""
+    service = str(ch.get("service", "")).lower()
+    ai = "true" if ai_generated else "false"
+    meta = {"tiktok": "tiktok: { isAiGenerated: %s }" % ai,
+            "instagram": "instagram: { type: reel, shouldShareToFeed: true, isAiGenerated: %s }" % ai,
+            "threads": "threads: { type: post }"}.get(service, "")
+    limit = 500 if service == "threads" else 2200
+    asset_id, status = upload_video(video_path, org_id)
+    _wait_ready(asset_id, org_id, status)
+    due = dt.datetime.now(dt.timezone.utc) + dt.timedelta(minutes=delay_min)
+    due_s = due.strftime("%Y-%m-%dT%H:%M:%S.000Z")
+    mutation = (
+        "mutation { createPost(input: {"
+        f" text: {_q(caption[:limit])}, channelId: {_q(ch['id'])},"
+        " schedulingType: automatic, mode: customScheduled, needsApproval: false,"
+        + (f" metadata: {{ {meta} }}," if meta else "")
+        + f" dueAt: {_q(due_s)},"
+        f" assets: [{{ video: {{ id: {_q(asset_id)}, metadata: {{ thumbnailOffset: 1000 }} }} }}]"
+        " }) { ... on PostActionSuccess { post { id dueAt status } }"
+        " ... on MutationError { message } } }"
+    )
+    res = _gql(mutation)["createPost"]
+    if res.get("message"):
+        raise RuntimeError(f"Buffer: {res['message']}")
+    print(f"[BUFFER] {service}: пост поставлен на {due_s} ({ch.get('name')}), id={res['post']['id']}")
+    return res["post"]["id"]
 
 
 def post_tiktok(video_path, caption, delay_min=3):
