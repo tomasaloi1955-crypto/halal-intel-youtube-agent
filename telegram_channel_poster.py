@@ -94,7 +94,7 @@ def post_once(content=None, video_id=None):
     video_url = f"https://youtube.com/shorts/{video_id}" if video_id else None
     try:
         from contact import with_contact
-        text = with_contact(_chat(_SYS, _prompt(content, video_url))[:3900])
+        text = with_contact(_chat(_SYS, _prompt(content, video_url))[:3900], "tg")
         # Метка ИИ: своей метки в Telegram нет, поэтому строкой в конце поста
         text += "\n\n🤖 Выпуск создан с помощью ИИ"
     except Exception as e:

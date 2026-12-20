@@ -1,16 +1,23 @@
-# contact.py — ссылка на личный Telegram автора в подписях всех площадок.
-# Владелица просила полную ссылку (https://...), а не ник с собачкой.
-CONTACT_URL = "https://t.me/Freya2013"
-CONTACT_LINE = f"Хотите такую же автоматизацию — пишите: {CONTACT_URL}"
+# contact.py — куда вести желающих автоматизацию: бот заявок @Namazniki_shop_bot.
+# У каждой площадки своя метка (?start=yt|tt|ig|tg), чтобы в заявке было видно,
+# откуда пришёл человек. Прямая ссылка на личку автора есть внутри бота.
+BOT = "https://t.me/Namazniki_shop_bot"
+OWNER_URL = "https://t.me/Freya2013"
+CONTACT_URL = BOT  # совместимость
 
 
-def with_contact(text):
-    """Текст с полной ссылкой на личку: ник @Freya2013 заменяется ссылкой,
-    а если ссылки в тексте нет — она дописывается отдельной строкой в конце."""
+def bot_link(src=""):
+    return f"{BOT}?start={src}" if src else BOT
+
+
+def with_contact(text, src=""):
+    """Текст со ссылкой на бот заявок: ник/ссылка на личку автора заменяются
+    ссылкой на бота, а если её нет — дописывается отдельной строкой в конце."""
+    link = bot_link(src)
     t = (text or "").rstrip()
-    t = t.replace("t.me/@Freya2013", CONTACT_URL[len("https://"):])
-    if CONTACT_URL not in t:
-        t = t.replace("@Freya2013", CONTACT_URL)
-    if CONTACT_URL not in t:
-        t = (t + "\n\n" + CONTACT_LINE) if t else CONTACT_LINE
+    for old in (OWNER_URL, "t.me/@Freya2013", "t.me/Freya2013", "@Freya2013"):
+        t = t.replace(old, link)
+    if BOT not in t:
+        line = f"Хотите такую же автоматизацию — оставьте заявку: {link}"
+        t = (t + "\n\n" + line) if t else line
     return t

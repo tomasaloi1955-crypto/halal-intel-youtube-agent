@@ -72,7 +72,7 @@ def upload_video(video_path, thumbnail_path, title, description, tags, is_shorts
 
         # Полная ссылка на личку автора — в каждом описании
         from contact import with_contact
-        description = with_contact(description)
+        description = with_contact(description, "yt")
 
         # Shorts need #Shorts in title/description
         if is_shorts:
