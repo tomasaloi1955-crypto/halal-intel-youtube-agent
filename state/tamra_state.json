@@ -117,7 +117,37 @@
   ],
   "drafts": [],
   "pending": [],
-  "queue": [],
+  "queue": [
+    {
+      "id": "20261220_030020_e86c",
+      "kind": "lesson",
+      "day": null,
+      "texts": {
+        "hook": "A или AN: английский артикль",
+        "title": "Артикли A и AN в английском языке за одну минуту",
+        "caption": "Учимся правильно использовать артикли a и an перед английскими словами с учительницей Марьям из школы Tamra.\n\nВедёт Марьям, учительница Tamra School.\nПопробуйте неделю бесплатно, ссылка в профиле.",
+        "hashtags": [
+          "#английский",
+          "#грамматика",
+          "#уроки",
+          "#tamra",
+          "#tamraschool",
+          "#урокзаминуту",
+          "#онлайншкола"
+        ],
+        "subtitles": []
+      },
+      "video_file_id": "BAACAgIAAxkDAAPbaydE-8KY1AkpCIrXIxtVzqfKJWEAAvumAALWFUFJSbxhHEjl83M9BA",
+      "media": [],
+      "notes": [],
+      "lesson": {
+        "rubric": "minute",
+        "subject": "english",
+        "topic": "A или AN: какой артикль поставить"
+      },
+      "slot": "2026-12-20"
+    }
+  ],
   "publish_hour": 19,
   "last_publish_date": "2026-12-19",
   "last_fail_notice": "2026-10-19",
@@ -125,14 +155,15 @@
   "tg_channel": null,
   "lessons": {
     "cursor": {
-      "n": 4,
-      "minute": 2,
+      "n": 5,
+      "minute": 3,
       "math": 1,
       "puzzle": 1,
       "russian": 1,
-      "parents": 1
+      "parents": 1,
+      "english": 1
     },
-    "last_date": "2026-12-19"
+    "last_date": "2026-12-20"
   },
   "meta_refresh_check": "2026-12-20"
 }
