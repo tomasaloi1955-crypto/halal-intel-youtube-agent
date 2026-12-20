@@ -166,6 +166,37 @@ def post_video(video_path, caption, org_id, ch, ai_generated=True, delay_min=3):
     return res["post"]["id"]
 
 
+# Instagram «Халяль Интеллидженс» в Buffer. Только по точному id: в той же
+# организации Buffer есть Instagram школы Tamra, брать «первый попавшийся» нельзя.
+# Пусто — Instagram не публикуется. Вписать id после подключения её аккаунта.
+HALAL_INSTAGRAM = ""
+
+
+def find_halal_instagram():
+    wanted = os.getenv("BUFFER_INSTAGRAM_CHANNEL", "").strip() or HALAL_INSTAGRAM
+    if not wanted:
+        return None, None
+    for org in organizations():
+        for ch in channels(org["id"]):
+            if ch["id"] == wanted:
+                return org["id"], ch
+    return None, None
+
+
+def post_instagram(video_path, caption, delay_min=3):
+    """Reels в Instagram «Халяль Интеллидженс» через Buffer. id поста или None."""
+    if not enabled():
+        return None
+    try:
+        org_id, ch = find_halal_instagram()
+        if not ch:
+            return None
+        return post_video(video_path, caption, org_id, ch, ai_generated=True, delay_min=delay_min)
+    except Exception as e:
+        print(f"[BUFFER] Instagram: ошибка публикации: {e}")
+        return None
+
+
 def post_tiktok(video_path, caption, delay_min=3):
     """
     Публикует ролик в TikTok через Buffer: Buffer сам выкладывает его через

@@ -96,6 +96,7 @@ def publish_shorts(content, slug):
         tags = content.get("tags", []) or []
         caption = content.get("title_shorts", "")[:150] + " " + " ".join(f"#{t.replace(' ', '')}" for t in tags[:5])
         _publish_tiktok(video, caption.strip())
+        _publish_instagram(video, caption.strip())
     except Exception as e:
         log.error(f"TikTok публикация: {e}")
 
@@ -188,11 +189,26 @@ def _finish_shorts(content, slug, video, episode, publish):
         caption = (content.get("title_shorts", "")[:150] + " " +
                    " ".join(f"#{t.replace(' ', '')}" for t in tags[:5]))
         _publish_tiktok(video, caption.strip())
+        _publish_instagram(video, caption.strip())
     except Exception as e:
         log.error(f"TikTok публикация: {e}")
 
     return vid_id
 
+
+
+def _publish_instagram(video, caption):
+    """Instagram Reels через Buffer — только если её Instagram подключён и вписан
+    в buffer_poster.HALAL_INSTAGRAM. Иначе тихо пропускаем."""
+    try:
+        from contact import with_contact
+        pid = buffer_poster.post_instagram(video, with_contact(caption, "ig"))
+        if pid:
+            log.info(f"✅ Instagram: Buffer опубликует Reels через пару минут (пост {pid})")
+        return pid
+    except Exception as e:
+        log.error(f"Instagram публикация: {e}")
+        return None
 
 
 def _publish_tiktok(video, caption):
