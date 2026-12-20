@@ -129,6 +129,11 @@ def _buffer_channel(service):
                 if ch["id"] == wanted:
                     return org["id"], ch
         return None, None
+    if service == "instagram":
+        # 20 дек владелица отдала Instagram-место в бесплатном Buffer автоматизации
+        # («Халяль»): школа выкладывает через Buffer только в TikTok. Instagram школы —
+        # только по явному id в TAMRA_BUFFER_INSTAGRAM, иначе ролик ушёл бы в чужой Instagram.
+        return None, None
     halal = _env("BUFFER_TIKTOK_CHANNEL") or buffer_poster.HALAL_TIKTOK
     return buffer_poster.find_channel(service, exclude=(halal,))
 
