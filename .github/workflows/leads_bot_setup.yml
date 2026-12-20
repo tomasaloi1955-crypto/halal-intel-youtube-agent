@@ -24,10 +24,15 @@ jobs:
                     data=json.dumps(p).encode(), headers={"Content-Type": "application/json"})
               return json.load(urllib.request.urlopen(req, timeout=30))
           me = call("getMe")["result"]
-          print("BOT_USERNAME", me["username"])
+          print("BOT_USERNAME", me["username"], "NAME", me.get("first_name"))
+          # Бот магазина не трогаем ни при каких условиях
+          assert me["username"].lower() != "namazniki_shop_bot", "это бот магазина — не подключаю"
+          old = call("getWebhookInfo")["result"]
+          print("OLD_WEBHOOK_HOST", (old.get("url") or "нет").split("/")[2] if old.get("url") else "нет")
           url = "https://ivqozqncisixbkkkgshj.supabase.co/functions/v1/leads-bot?notify=" + notify
           print("WEBHOOK", call("setWebhook", url=url, secret_token=tok.replace(":", "_", 1),
                 allowed_updates=["message", "callback_query"], drop_pending_updates=True))
+          print("NAME_SET", call("setMyName", name="Автоматизация бизнеса"))
           print("CMD", call("setMyCommands", commands=[{"command": "start", "description": "Оставить заявку на автоматизацию"}]))
           print("DESC", call("setMyDescription", description="Бот-помощник по автоматизации бизнеса: за минуту поймём, что можно отдать роботам, и запишем на бесплатный разбор 15 минут."))
           print("SHORT", call("setMyShortDescription", short_description="Заявки на автоматизацию бизнеса: боты, запись клиентов, автопостинг."))
