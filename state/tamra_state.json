@@ -129,7 +129,37 @@
   ],
   "drafts": [],
   "pending": [],
-  "queue": [],
+  "queue": [
+    {
+      "id": "20261221_030006_b8b9",
+      "kind": "lesson",
+      "day": null,
+      "texts": {
+        "hook": "Задача про брата и сестру",
+        "title": "Интересная задача на возраст для детей от школы Tamra",
+        "caption": "Разбираем простую и увлекательную математическую задачу про брата и сестру с учительницей Хадижой.\n\nВедёт Хадижа, учительница Tamra School.\nПопробуйте неделю бесплатно, ссылка в профиле.",
+        "hashtags": [
+          "#математика",
+          "#задача",
+          "#дети",
+          "#tamra",
+          "#tamraschool",
+          "#задачка",
+          "#онлайншкола"
+        ],
+        "subtitles": []
+      },
+      "video_file_id": "BAACAgIAAxkDAAPgayiWjxI6S1RfBJoMKfFVl6j26g0AAlK-AAKnjkhJ0D0je_00CCM9BA",
+      "media": [],
+      "notes": [],
+      "lesson": {
+        "rubric": "puzzle",
+        "subject": "math",
+        "topic": "Задача на возраст брата и сестры"
+      },
+      "slot": "2026-12-21"
+    }
+  ],
   "publish_hour": 19,
   "last_publish_date": "2026-12-20",
   "last_fail_notice": "2026-10-19",
@@ -137,15 +167,15 @@
   "tg_channel": null,
   "lessons": {
     "cursor": {
-      "n": 5,
+      "n": 6,
       "minute": 3,
       "math": 1,
-      "puzzle": 1,
+      "puzzle": 2,
       "russian": 1,
       "parents": 1,
       "english": 1
     },
-    "last_date": "2026-12-20"
+    "last_date": "2026-12-21"
   },
   "meta_refresh_check": "2026-12-21"
 }
