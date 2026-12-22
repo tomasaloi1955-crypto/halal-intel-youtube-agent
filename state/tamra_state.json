@@ -1,14 +1,23 @@
 {
-  "offset": 30003286,
+  "offset": 30003287,
   "owner": "970882173",
   "day": 7,
   "batch": {
-    "media": [],
+    "media": [
+      {
+        "kind": "video",
+        "file_id": "BAACAgIAAxkBAAPtayqiHIrAVUMZV6FJf3YMcbe4EeAAAuKwAAIph1FJ4XdpOHZR-dM9BA",
+        "ext": "mp4"
+      }
+    ],
     "voice": null,
-    "notes": [],
+    "notes": [
+      "🎬 Урок 13: У тебя есть сестра? — арабский за 20 секунд\n\nЮсуф: هل عندك إخوة؟\n   hal 'indaka ikhwa? — У тебя есть братья и сёстры?\nАхмад: نعم، عندي أخت واحدة\n   na'am, 'indī ukht wāhida — Да, у меня одна сестра\nЮсуф: ما اسمها؟\n   mā smuhā? — Как её зовут?\nАхмад: اسمها مريم\n   ismuhā maryam — Её зовут Марьям\n\n❓ Как сказать «брат / сестра»? Ответ: أخ / أخت (akh / ukht)\n\nПовтори вслух! 🔁\n\n📖 Научись читать Коран с нуля: курс «Алфавит + таджвид» по книге «Муаллим сани»\n✅ Самостоятельно — видеоуроки и материалы\n👉 https://web.tribute.tg/s/18rW\n✅ С проверкой ДЗ — присылаешь чтение, я исправляю каждую ошибку\n👉 https://web.tribute.tg/s/18VF"
+    ],
     "hook": null,
     "caption": null,
-    "updated": 0
+    "updated": 1797956124,
+    "last_group": null
   },
   "history": [
     {
