@@ -129,7 +129,10 @@ def _buffer_channel(service):
                 if ch["id"] == wanted:
                     return org["id"], ch
         return None, None
-    if service == "instagram":
+    own = _env("TAMRA_OWN_BUFFER").lower() == "true"
+    if own:  # у школы свой аккаунт Buffer — все его каналы школьные
+        return buffer_poster.find_channel(service)
+    if service in ("instagram", "threads"):
         # 20 дек владелица отдала Instagram-место в бесплатном Buffer автоматизации
         # («Халяль»): школа выкладывает через Buffer только в TikTok. Instagram школы —
         # только по явному id в TAMRA_BUFFER_INSTAGRAM, иначе ролик ушёл бы в чужой Instagram.
@@ -212,6 +215,12 @@ def publish_all(video_path, texts, caption, yt_token=None, thumb=None, tg_channe
             public["url"] = public["file"].__enter__()
         return public["url"]
 
+    def threads():
+        name = via_buffer("threads", video_path, _threads_text(texts, caption))
+        if name:
+            return f"buffer:{name}"
+        return th and socials.threads_video(th, url(), _threads_text(texts, caption))
+
     def instagram():
         ig_caption = _with_ai_note(caption, 2200)
         name = via_buffer("instagram", video_path, ig_caption)
@@ -226,8 +235,8 @@ def publish_all(video_path, texts, caption, yt_token=None, thumb=None, tg_channe
          lambda r: (f"выйдет через пару минут (@{r[7:]})" if str(r).startswith("buffer:") else "опубликовано")),
         ("YouTube", lambda: youtube_short(video_path, texts["title"], caption, tags, yt_token, thumb),
          lambda r: f"https://youtube.com/shorts/{r}"),
-        ("Threads", lambda: th and socials.threads_video(th, url(), _threads_text(texts, caption)),
-         lambda r: "опубликовано"),
+        ("Threads", threads,
+         lambda r: (f"выйдет через пару минут (@{r[7:]})" if str(r).startswith("buffer:") else "опубликовано")),
         ("TikTok", lambda: tiktok(video_path, caption),
          lambda r: (f"выйдет через пару минут (@{r[7:]})" if str(r).startswith("buffer:")
                     else "опубликовано" if _env("TAMRA_TIKTOK_DIRECT_POST").lower() in ("1", "true", "yes")

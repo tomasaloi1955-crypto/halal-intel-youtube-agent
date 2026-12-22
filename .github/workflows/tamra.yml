@@ -87,7 +87,9 @@ jobs:
           GITHUB_TOKEN: ${{ github.token }}
           # TikTok и Instagram школы — через Buffer (открытая публикация); каналы школы — любые,
           # кроме TikTok «Халяль Интеллидженс» (см. tamra/publish.py: _buffer_channel)
-          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+          # у школы свой аккаунт Buffer (TAMRA_BUFFER_API_KEY); без него — общий ключ Халяль
+          BUFFER_API_KEY: ${{ secrets.TAMRA_BUFFER_API_KEY || secrets.BUFFER_API_KEY }}
+          TAMRA_OWN_BUFFER: ${{ secrets.TAMRA_BUFFER_API_KEY != '' }}
           BUFFER_TIKTOK_CHANNEL: ${{ secrets.BUFFER_TIKTOK_CHANNEL }}
         run: |
           if [ -z "$TAMRA_TG_TOKEN" ]; then echo "TAMRA_TG_TOKEN не задан — пропуск"; exit 0; fi

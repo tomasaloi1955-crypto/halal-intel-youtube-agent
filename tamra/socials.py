@@ -273,10 +273,10 @@ def _buffer_names():
     """Имена каналов школы в Buffer (TikTok, Instagram) или None."""
     try:
         from tamra.publish import _buffer_channel
-        return tuple((_buffer_channel(s)[1] or {}).get("name") for s in ("tiktok", "instagram"))
+        return tuple((_buffer_channel(s)[1] or {}).get("name") for s in ("tiktok", "instagram", "threads"))
     except Exception as e:
         print(f"[TAMRA] Buffer недоступен: {e}")
-        return None, None
+        return None, None, None
 
 
 def status_text(st):
@@ -285,12 +285,12 @@ def status_text(st):
     ch = st.get("tg_channel")
     yt = bool(st.get("yt_token_enc") or os.getenv("TAMRA_YOUTUBE_TOKEN_JSON"))
     ig_env = bool(os.getenv("TAMRA_IG_USER_ID") and os.getenv("TAMRA_IG_ACCESS_TOKEN"))
-    bt, bi = _buffer_names()
+    bt, bi, bth = _buffer_names()
     rows = [
         ("YouTube", "✅ подключён" if yt else "❌ нет — напиши «ютуб»"),
         ("Instagram", f"✅ @{bi} (через Buffer)" if bi else f"✅ @{ig.get('username')}" if ig else "✅ из секретов" if ig_env
          else "❌ нет — напиши «инста»"),
-        ("Threads", f"✅ @{th.get('username')}" if th else "❌ нет — напиши «тредс»"),
+        ("Threads", f"✅ @{bth} (через Buffer)" if bth else f"✅ @{th.get('username')}" if th else "❌ нет — напиши «тредс»"),
         ("TikTok", (f"✅ @{bt} (через Buffer)" if bt
                     else f"✅ {tt.get('name') or 'подключён'} (ролик уходит в черновики TikTok)" if tt
                     else "❌ нет — напиши «тикток»")),
