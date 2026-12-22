@@ -141,7 +141,37 @@
   ],
   "drafts": [],
   "pending": [],
-  "queue": [],
+  "queue": [
+    {
+      "id": "20261222_030008_ffa8",
+      "kind": "lesson",
+      "day": null,
+      "texts": {
+        "hook": "Буква алиф",
+        "title": "Учим арабский: первая буква алиф за минуту",
+        "caption": "Узнай, как правильно пишется и звучит первая буква арабского алфавита алиф с разными огласовками.\n\nВедёт Марьям, учительница Tamra School.\nПопробуйте неделю бесплатно, ссылка в профиле.",
+        "hashtags": [
+          "#арабский",
+          "#алиф",
+          "#урок",
+          "#tamra",
+          "#tamraschool",
+          "#урокзаминуту",
+          "#онлайншкола"
+        ],
+        "subtitles": []
+      },
+      "video_file_id": "BAACAgIAAxkDAAPlaynoAc7_t78_G3jvNOsgLlAGyMsAAvmwAAIXf1BJzWEyG_TCjkc9BA",
+      "media": [],
+      "notes": [],
+      "lesson": {
+        "rubric": "minute",
+        "subject": "arabic",
+        "topic": "Буква алиф"
+      },
+      "slot": "2026-12-22"
+    }
+  ],
   "publish_hour": 19,
   "last_publish_date": "2026-12-21",
   "last_fail_notice": "2026-10-19",
@@ -149,15 +179,16 @@
   "tg_channel": null,
   "lessons": {
     "cursor": {
-      "n": 6,
-      "minute": 3,
+      "n": 7,
+      "minute": 4,
       "math": 1,
       "puzzle": 2,
       "russian": 1,
       "parents": 1,
-      "english": 1
+      "english": 1,
+      "arabic": 1
     },
-    "last_date": "2026-12-21"
+    "last_date": "2026-12-22"
   },
   "meta_refresh_check": "2026-12-22"
 }
