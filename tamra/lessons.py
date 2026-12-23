@@ -2,7 +2,8 @@
 #
 # Формат взят с пробного ролика «Урок за минуту: дроби» (декабрь 2026), который понравился
 # основательнице: тёмный фон школы, шапка Tamra с рубрикой, карточка учительницы, крупные
-# надписи по ходу объяснения, субтитры, в конце «Попробуйте неделю бесплатно, ссылка в профиле».
+# надписи по ходу объяснения, субтитры, в конце неделя бесплатно в боте школы (@имя бота крупно)
+# и «Подпишитесь на канал».
 #
 #   1. Тема — из tamra/lesson_topics.py, по кругу (нейросеть темы не выбирает).
 #   2. Сценарий — Gemini пишет JSON: фразы учительницы и что показать на экране к каждой.
@@ -56,10 +57,20 @@ GOLD = (242, 199, 110)
 RED = (236, 110, 110)
 DEEPGREEN = (15, 110, 86)
 
+# Бот школы: его имя крупно в конце ролика, ссылка — в описании YouTube и под роликом в Telegram.
+SCHOOL_BOT = (os.getenv("TAMRA_SCHOOL_BOT") or "Tolibatulgilm_bot").lstrip("@")
+
 CTA_SAY = [
     "Такие уроки ведут Хадижа, Марьям и другие учителя Tamra.",
-    "Попробуйте неделю бесплатно, ссылка в профиле.",
+    "Попробуйте неделю бесплатно в нашем телеграм-боте, ссылка под видео.",
+    "Подпишитесь на канал: здесь каждый день новые уроки и новости школы.",
 ]
+
+# Приветствие: на экране и в субтитрах — как пишется, а голосу — как произносить.
+# Простое «Ассаляму алейкум» Sulafat читает по-русски и с неверными ударениями (её замечание
+# 23.12.2026), поэтому голосу даём вариант с ударениями. Варианты сравнивает --greetings.
+GREETING_SHOW = "Ассаляму алейкум!"
+GREETING_SAY = os.getenv("TAMRA_LESSON_GREETING", "Ас-саля́му але́йкум!")
 
 SCENE_TYPES = ("big", "formula", "list", "compare", "letter", "question", "answer")
 
@@ -360,7 +371,7 @@ def _tts_keys():
     return out
 
 
-def tts(text, attempts=6):
+def tts(text, attempts=6, style=None):
     """Фраза → WAV (байты) голосом Sulafat. Ключи и модели перебираются по порядку."""
     global last_tts_key
     if os.getenv("TAMRA_LESSON_FAKE_TTS"):  # проверка кадров без ключа: тишина по длине фразы
@@ -383,7 +394,7 @@ def tts(text, attempts=6):
             "model": model,
             "input": [{"type": "user_input", "content": [{
                 "type": "text", "text": text,
-                "annotations": [{"type": "speech_metadata", "style": TTS_STYLE}]}]}],
+                "annotations": [{"type": "speech_metadata", "style": style or TTS_STYLE}]}]}],
             "response_format": {"type": "audio", "mime_type": "audio/wav"},
             "generation_config": {"speech_config": [{"voice": TTS_VOICE}]},
         }).encode()
@@ -728,6 +739,20 @@ def content(show, title, p=1.0, reveal=99, count=None):
             dd.text((CW / 2, 640), show["text"], font=fit(show["text"], CW - 100, 1, 90)[0],
                     fill=INK, anchor="mm")
         im.alpha_composite(card, (0, (CH - 760) // 2))
+    elif t == "cta" and show.get("subscribe"):
+        # последний кадр: «подпишитесь» и бот школы крупно — его можно найти в Telegram по имени
+        card = _card((CW, 900))
+        dd = ImageDraw.Draw(card)
+        dd.rounded_rectangle((90, 70, CW - 90, 230), 80, fill=RED)
+        dd.text((CW / 2, 150), "Подпишитесь", font=font(84), fill=INK, anchor="mm")
+        dd.text((CW / 2, 300), "каждый день новый урок", font=font(50, "Bold"), fill=MUTED, anchor="mm")
+        dd.text((CW / 2, 360), "и новости школы", font=font(50, "Bold"), fill=MUTED, anchor="mm")
+        dd.line((140, 450, CW - 140, 450), fill=LINE, width=3)
+        dd.text((CW / 2, 530), "Неделя бесплатно в Telegram:", font=font(48, "Bold"), fill=INK, anchor="mm")
+        handle = "@" + SCHOOL_BOT
+        dd.text((CW / 2, 640), handle, font=fit(handle, CW - 80, 1, 92)[0], fill=GOLD, anchor="mm")
+        dd.text((CW / 2, 760), "ссылка под видео", font=font(46, "Bold"), fill=GREEN, anchor="mm")
+        im.alpha_composite(card, (0, (CH - 900) // 2))
     elif t == "cta":
         lg = _logo()
         card = _card((CW, 820))
@@ -741,7 +766,8 @@ def content(show, title, p=1.0, reveal=99, count=None):
         if show.get("button"):
             dd.rounded_rectangle((120, 580, CW - 120, 720), 70, fill=GREEN)
             dd.text((CW / 2, 650), "Неделя бесплатно", font=font(68), fill=BG, anchor="mm")
-            dd.text((CW / 2, 775), "ссылка в профиле", font=font(44, "Bold"), fill=GOLD, anchor="mm")
+            handle = "@" + SCHOOL_BOT
+            dd.text((CW / 2, 775), handle, font=fit(handle, CW - 120, 1, 56)[0], fill=GOLD, anchor="mm")
         im.alpha_composite(card, (0, (CH - 820) // 2))
     if p < 1.0:  # проявление: лёгкий подъём + прозрачность
         a = ease(p)
@@ -766,10 +792,11 @@ def subtitle_img(text):
 def build(script, workdir, out_path):
     """Сценарий → mp4. Возвращает путь к ролику и длину в секундах."""
     os.makedirs(workdir, exist_ok=True)
-    intro = {"say": f"Ассаляму алейкум! Я {script['teacher']}, учительница школы Tamra.",
-             "show": {"type": "title"}}
+    tail = f" Я {script['teacher']}, учительница школы Tamra."
+    intro = {"say": GREETING_SHOW + tail, "speak": GREETING_SAY + tail, "show": {"type": "title"}}
     cta = [{"say": CTA_SAY[0], "show": {"type": "cta"}},
-           {"say": CTA_SAY[1], "show": {"type": "cta", "button": True}}]
+           {"say": CTA_SAY[1], "show": {"type": "cta", "button": True}},
+           {"say": CTA_SAY[2], "show": {"type": "cta", "subscribe": True}}]
     scenes = [intro] + script["scenes"] + cta
 
     # голос по фразам и раскладка по времени
@@ -777,12 +804,13 @@ def build(script, workdir, out_path):
     for i, sc in enumerate(scenes):
         if i and sc["show"] is not scenes[i - 1]["show"] and sc["show"]["type"] != "cta":
             t += 0.25
-        path = os.path.join(workdir, f"l{i:02d}_{hashlib.md5(sc['say'].encode()).hexdigest()[:8]}.wav")
+        speak = sc.get("speak") or sc["say"]  # что говорит голос; в субтитрах — sc["say"]
+        path = os.path.join(workdir, f"l{i:02d}_{hashlib.md5(speak.encode()).hexdigest()[:8]}.wav")
         if os.path.exists(path):
             with wave.open(path) as w:
                 pcm = array.array("h", w.readframes(w.getnframes()))
         else:
-            pcm = _pcm(tts(_speakable(sc["say"])), path)
+            pcm = _pcm(tts(_speakable(speak)), path)
         dur = len(pcm) / SR
         segs.append((pcm, t))
         timeline.append({"i": i, "start": t, "end": t + dur, "show": sc["show"], "sub": sc["say"]})
@@ -863,8 +891,9 @@ def texts_for(script):
             tags.append(tg)
     title = script.get("yt_title") or f"{script['title']} | {lesson_topics.RUBRICS[script['rubric']]}"
     caption = (script.get("description") or script["title"]).strip()
-    caption += f"\n\nВедёт {script['teacher']}, учительница Tamra School." \
-               "\nПопробуйте неделю бесплатно, ссылка в профиле."
+    caption += (f"\n\nВедёт {script['teacher']}, учительница Tamra School."
+                "\nПодпишитесь на канал: каждый день новый урок."
+                f"\n\n👉 Неделя бесплатно в боте школы:\nhttps://t.me/{SCHOOL_BOT}")
     return {"hook": script["title"], "title": title[:90], "caption": caption,
             "hashtags": tags[:10], "subtitles": []}
 
@@ -882,6 +911,47 @@ def make(cursor, workdir):
     return out, script, texts_for(script)
 
 
+GREETING_VARIANTS = [
+    ("как сейчас", "Ассаляму алейкум!", None),
+    ("ударения + дефис", "Ас-саля́му але́йкум!", None),
+    ("ударения слитно", "Ассаля́му але́йкум!", None),
+    ("подсказка голосу", "Ас-саля́му але́йкум!", TTS_STYLE + (
+        " The greeting at the very start is the Arabic «as-salāmu ʿalaykum»: say it like a native "
+        "Arabic speaker, soft and natural, with stress on «lā» and «lay», then continue in Russian.")),
+    ("арабскими буквами", "السَّلَامُ عَلَيْكُمْ!", None),
+]
+
+
+def greetings_demo(out_path, teacher="Хадижа"):
+    """Ролик-сравнение: каждое написание приветствия голосом Sulafat, номер крупно на экране."""
+    import subprocess
+    wd = out_path + "_parts"
+    os.makedirs(wd, exist_ok=True)
+    parts = []
+    for n, (label, greet, style) in enumerate(GREETING_VARIANTS, 1):
+        pcm = _pcm(tts(_speakable(f"{greet} Я {teacher}, учительница школы Tamra."), style=style),
+                   os.path.join(wd, f"g{n}.wav"))
+        im = Image.new("RGB", (W, H), BG)
+        d = ImageDraw.Draw(im)
+        d.text((W / 2, 700), str(n), font=font(380), fill=GOLD, anchor="mm")
+        d.text((W / 2, 1020), label, font=font(70), fill=INK, anchor="mm")
+        png = os.path.join(wd, f"g{n}.png")
+        im.save(png)
+        seg = os.path.join(wd, f"g{n}.mp4")
+        subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-loop", "1", "-i", png,
+                        "-i", os.path.join(wd, f"g{n}.wav"), "-af", "apad=pad_dur=0.8",
+                        "-c:v", "libx264", "-tune", "stillimage", "-pix_fmt", "yuv420p", "-r", "30",
+                        "-c:a", "aac", "-ar", "48000", "-shortest", seg], check=True)
+        parts.append(seg)
+        print(f"[LESSON] приветствие {n} ({label}): {len(pcm) / SR:.1f} с · {last_tts_key}")
+    lst = os.path.join(wd, "list.txt")
+    with open(lst, "w") as f:
+        f.writelines(f"file '{os.path.abspath(x)}'\n" for x in parts)
+    subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-f", "concat", "-safe", "0", "-i", lst,
+                    "-c", "copy", out_path], check=True)
+    return out_path
+
+
 if __name__ == "__main__":
     import argparse
     ap = argparse.ArgumentParser()
@@ -889,7 +959,11 @@ if __name__ == "__main__":
     ap.add_argument("--n", type=int, default=1)
     ap.add_argument("--plan", default="", help="через запятую: minute:math,puzzle,parents")
     ap.add_argument("--script", default="", help="готовый script.json — без нейросети для текста")
+    ap.add_argument("--greetings", action="store_true", help="ролик-сравнение вариантов приветствия")
     a = ap.parse_args()
+    if a.greetings:
+        os.makedirs(a.out, exist_ok=True)
+        print(greetings_demo(os.path.join(a.out, "privetstvie_varianty.mp4")))
     if a.script:
         sc = json.load(open(a.script, encoding="utf-8"))
         print(build(sc, os.path.join(a.out, "from_script"), os.path.join(a.out, "from_script.mp4")))

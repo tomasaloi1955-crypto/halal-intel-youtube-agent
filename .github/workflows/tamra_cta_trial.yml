@@ -1,0 +1,50 @@
+# Пробный прогон новой концовки уроков Tamra (23.12.2026): варианты приветствия и урок
+# с призывом подписаться и ботом школы. Только пушем в ветку tamra-cta, ничего не публикует.
+name: tamra_cta_trial
+
+on:
+  push:
+    branches: [tamra-cta]
+    paths:
+      - ".github/workflows/tamra_cta_trial.yml"
+      - "trial/script.json"
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tamra_cta_trial
+  cancel-in-progress: false
+
+jobs:
+  trial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: ffmpeg и шрифты
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg
+          curl -fsSL -o brand/fonts/Nunito.ttf "https://github.com/google/fonts/raw/main/ofl/nunito/Nunito%5Bwght%5D.ttf" || echo "Nunito не скачался"
+          curl -fsSL -o brand/fonts/NotoNaskhArabic.ttf "https://github.com/google/fonts/raw/main/ofl/notonaskharabic/NotoNaskhArabic%5Bwght%5D.ttf" || echo "арабский шрифт не скачался"
+          pip install Pillow==10.4.0 requests python-dotenv
+      - name: Варианты приветствия и пробный урок
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_TTS_API_KEY: ${{ secrets.GEMINI_TTS_API_KEY }}
+          TAMRA_GEMINI_API_KEY: ${{ secrets.TAMRA_GEMINI_API_KEY }}
+        run: python -u -m tamra.lessons --greetings --out trial/out --script trial/script.json
+      - name: Сохранить в ветку
+        if: always()
+        run: |
+          git config user.name "tamra-cta-trial"
+          git config user.email "tamra-cta-trial@users.noreply.github.com"
+          find trial/out -name "*.wav" -delete -o -name "*.src" -delete 2>/dev/null || true
+          rm -rf trial/out/*_parts
+          git add trial/out || true
+          git diff --cached --quiet && { echo "нечего сохранять"; exit 0; }
+          git commit -m "trial: концовка и приветствие $(date -u +%F_%H%M) [skip ci]"
+          git push
