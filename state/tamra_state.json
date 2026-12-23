@@ -153,7 +153,37 @@
   ],
   "drafts": [],
   "pending": [],
-  "queue": [],
+  "queue": [
+    {
+      "id": "20261223_030023_6e6c",
+      "kind": "lesson",
+      "day": null,
+      "texts": {
+        "hook": "Отчёт маме каждый вечер",
+        "title": "Что каждый вечер приходит маме в отчёте от школы Tamra",
+        "caption": "Узнайте, какую информацию школа Tamra отправляет родителям каждый вечер и каждую пятницу.\n\nВедёт Хадижа, учительница Tamra School.\nПопробуйте неделю бесплатно, ссылка в профиле.",
+        "hashtags": [
+          "#Tamra",
+          "#мамам",
+          "#учеба",
+          "#дети",
+          "#tamraschool",
+          "#семейноеобучение",
+          "#онлайншкола"
+        ],
+        "subtitles": []
+      },
+      "video_file_id": "BAACAgIAAxkDAAPzays5e4DNvTtHD42UZmLlV4QSMLoAAue3AAIXf1hJeqlrZXopDAM9BA",
+      "media": [],
+      "notes": [],
+      "lesson": {
+        "rubric": "parents",
+        "subject": "parents",
+        "topic": "Что каждый вечер приходит маме в отчёте"
+      },
+      "slot": "2026-12-23"
+    }
+  ],
   "publish_hour": 19,
   "last_publish_date": "2026-12-22",
   "last_fail_notice": "2026-10-19",
@@ -165,16 +195,16 @@
   },
   "lessons": {
     "cursor": {
-      "n": 7,
+      "n": 8,
       "minute": 4,
       "math": 1,
       "puzzle": 2,
       "russian": 1,
-      "parents": 1,
+      "parents": 2,
       "english": 1,
       "arabic": 1
     },
-    "last_date": "2026-12-22"
+    "last_date": "2026-12-23"
   },
   "meta_refresh_check": "2026-12-23"
 }
