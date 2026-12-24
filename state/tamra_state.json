@@ -165,7 +165,37 @@
   ],
   "drafts": [],
   "pending": [],
-  "queue": [],
+  "queue": [
+    {
+      "id": "20261224_030006_7ea9",
+      "kind": "lesson",
+      "day": null,
+      "texts": {
+        "hook": "Чётные и нечётные числа",
+        "title": "Учим чётные и нечётные числа за минуту",
+        "caption": "Простое и понятное объяснение чётных и нечётных чисел для детей. Учимся делить предметы поровну на примерах.\n\nВедёт Хадижа, учительница Tamra School.\nПопробуйте неделю бесплатно, ссылка в профиле.",
+        "hashtags": [
+          "#математика",
+          "#дети",
+          "#учеба",
+          "#tamra",
+          "#tamraschool",
+          "#урокзаминуту",
+          "#онлайншкола"
+        ],
+        "subtitles": []
+      },
+      "video_file_id": "BAACAgIAAxkDAAP3ayyK9TdPmPIUBjfMVuFDmjSMyGgAAju4AAJO22BJKk-gMQAB15dsPQQ",
+      "media": [],
+      "notes": [],
+      "lesson": {
+        "rubric": "minute",
+        "subject": "math",
+        "topic": "Чётные и нечётные числа"
+      },
+      "slot": "2026-12-24"
+    }
+  ],
   "publish_hour": 19,
   "last_publish_date": "2026-12-23",
   "last_fail_notice": "2026-10-19",
@@ -177,16 +207,16 @@
   },
   "lessons": {
     "cursor": {
-      "n": 8,
-      "minute": 4,
-      "math": 1,
+      "n": 9,
+      "minute": 5,
+      "math": 2,
       "puzzle": 2,
       "russian": 1,
       "parents": 2,
       "english": 1,
       "arabic": 1
     },
-    "last_date": "2026-12-23"
+    "last_date": "2026-12-24"
   },
   "meta_refresh_check": "2026-12-24"
 }
