@@ -1,0 +1,82 @@
+name: sisterfit
+
+# Ежедневные ролики SisterFit (YouTube Shorts + TikTok через Buffer): упражнение дня → совет сестре →
+# челлендж 30 секунд, по кругу. Код — sisterfit/. Музыки нет, голос — Gemini TTS «Sulafat».
+#
+# Пуш в ветку sisterfit — только предпросмотр: три ролика приходят в чат уведомлений, ничего не публикуется.
+# Расписание работает только из master: публикация раз в день в 10:00 по Алматы.
+# Площадки: секреты SISTERFIT_YOUTUBE_TOKEN_JSON (канал YouTube SisterFit) и SISTERFIT_BUFFER_TIKTOK
+# (точный id TikTok-канала SisterFit в Buffer). Нет секрета — площадка пропускается.
+on:
+  push:
+    branches: [sisterfit]
+    paths: ["sisterfit/**", ".github/workflows/sisterfit.yml"]
+  schedule:
+    - cron: "0 5 * * *"
+  workflow_dispatch: {}
+
+permissions:
+  contents: write
+
+concurrency:
+  group: sisterfit
+  cancel-in-progress: false
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Установить ffmpeg и зависимости
+        run: |
+          sudo apt-get update && sudo apt-get install -y ffmpeg fonts-dejavu-core
+          pip install requests python-dotenv Pillow==10.4.0 google-api-python-client==2.139.0 google-auth-oauthlib==1.2.1
+      - name: Предпросмотр (без публикации)
+        if: github.event_name == 'push'
+        env:
+          GEMINI_TTS_API_KEY: ${{ secrets.GEMINI_TTS_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_ALERT_CHAT_ID: ${{ secrets.TELEGRAM_ALERT_CHAT_ID }}
+        run: |
+          mkdir -p preview
+          for k in exercise tip challenge; do
+            python -m sisterfit.build --preview --kind "$k"
+            cp /tmp/tmp*/sisterfit_$k.mp4 preview/ 2>/dev/null || true
+          done
+          ls -la preview
+      - uses: actions/upload-artifact@v4
+        if: github.event_name == 'push'
+        with:
+          name: sisterfit-preview
+          path: preview/
+      - name: Публикация
+        if: github.event_name != 'push'
+        env:
+          DATA_DIR: state
+          GEMINI_TTS_API_KEY: ${{ secrets.GEMINI_TTS_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_ALERT_CHAT_ID: ${{ secrets.TELEGRAM_ALERT_CHAT_ID }}
+          SISTERFIT_YOUTUBE_TOKEN_JSON: ${{ secrets.SISTERFIT_YOUTUBE_TOKEN_JSON }}
+          SISTERFIT_BUFFER_TIKTOK: ${{ secrets.SISTERFIT_BUFFER_TIKTOK }}
+          BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+        run: |
+          python -m sisterfit.build --publish || { python -c "import telegram_notify as t; t.alert_fail('SisterFit', 'ролик дня не вышел, см. лог GitHub Actions')"; exit 1; }
+      - name: Сохранить номер ролика
+        if: github.event_name != 'push'
+        run: |
+          [ -f state/sisterfit_state.json ] || exit 0
+          git config user.name "sisterfit-bot"
+          git config user.email "sisterfit-bot@users.noreply.github.com"
+          git add state/sisterfit_state.json
+          git diff --cached --quiet && exit 0
+          git commit -m "sisterfit: $(date -u +%F) [skip ci]"
+          for i in 1 2 3 4; do
+            git pull --rebase origin "${GITHUB_REF_NAME}" && git push && exit 0
+            sleep $((i * 3))
+          done

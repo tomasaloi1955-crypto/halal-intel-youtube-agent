@@ -138,7 +138,9 @@ def _buffer_channel(service):
         # только по явному id в TAMRA_BUFFER_INSTAGRAM, иначе ролик ушёл бы в чужой Instagram.
         return None, None
     halal = _env("BUFFER_TIKTOK_CHANNEL") or buffer_poster.HALAL_TIKTOK
-    return buffer_poster.find_channel(service, exclude=(halal,))
+    # TikTok SisterFit живёт в том же Buffer — ролики школы туда попадать не должны
+    sister = _env("SISTERFIT_BUFFER_TIKTOK")
+    return buffer_poster.find_channel(service, exclude=tuple(x for x in (halal, sister) if x))
 
 
 def via_buffer(service, video_path, caption):

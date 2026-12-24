@@ -91,6 +91,7 @@ jobs:
           BUFFER_API_KEY: ${{ secrets.TAMRA_BUFFER_API_KEY || secrets.BUFFER_API_KEY }}
           TAMRA_OWN_BUFFER: ${{ secrets.TAMRA_BUFFER_API_KEY != '' }}
           BUFFER_TIKTOK_CHANNEL: ${{ secrets.BUFFER_TIKTOK_CHANNEL }}
+          SISTERFIT_BUFFER_TIKTOK: ${{ secrets.SISTERFIT_BUFFER_TIKTOK }}
         run: |
           if [ -z "$TAMRA_TG_TOKEN" ]; then echo "TAMRA_TG_TOKEN не задан — пропуск"; exit 0; fi
           git config user.name "tamra-bot"
