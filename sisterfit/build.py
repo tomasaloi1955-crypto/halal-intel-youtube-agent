@@ -31,7 +31,8 @@ STATE = os.path.join(os.getenv("DATA_DIR", "state"), "sisterfit_state.json")
 BOT = os.getenv("SISTERFIT_BOT", "@Sisters_training_bot")
 STYLE = ("A warm, kind, encouraging female fitness coach speaking to Muslim sisters at home. "
          "Calm and clear, friendly, not rushed, no exaggerated excitement. Natural Russian. "
-         "Read the text exactly as written, word for word.")
+         "Read the text exactly as written, word for word. "
+         "Make a clear pause of about one second between paragraphs.")
 KINDS = ["exercise", "tip", "challenge"]
 
 
@@ -269,14 +270,66 @@ def texts(kind, item):
 
 # ── сборка ───────────────────────────────────────────────────────────────
 
+def split_voice(a, n):
+    """Одна озвучка всего ролика → n кусков по паузам между абзацами.
+    Бесплатный ключ Gemini даёт 10 озвучек в день, поэтому весь ролик — одним запросом."""
+    if n <= 1:
+        return [a]
+    win = int(SR * 0.02)
+    loud = [max(abs(v) for v in a[i:i + win]) > 500 for i in range(0, len(a) - win, win)]
+    gaps, start = [], None
+    for i, l in enumerate(loud + [True]):
+        if not l and start is None:
+            start = i
+        elif l and start is not None:
+            if (i - start) * 0.02 >= 0.3 and start > 0 and i < len(loud):
+                gaps.append((i - start, start, i))
+            start = None
+    if len(gaps) >= n - 1:
+        cuts = sorted(gaps, reverse=True)[:n - 1]
+        cuts = sorted((st_ + en) // 2 * win for _, st_, en in cuts)
+        bounds = [0] + cuts + [len(a)]
+        return [a[bounds[i]:bounds[i + 1]] for i in range(n)]
+    return None
+
+
+def trim(a):
+    """Срезать тишину по краям куска."""
+    i, j = 0, len(a)
+    while i < j and abs(a[i]) < 400:
+        i += 1
+    while j > i and abs(a[j - 1]) < 400:
+        j -= 1
+    return a[max(0, i - int(SR * 0.05)):min(len(a), j + int(SR * 0.08))]
+
+
+def voice_clips(lines, voice=True):
+    if not voice:
+        return [array.array("h") for _ in lines]
+    if os.getenv("SISTERFIT_FAKE_TTS"):
+        return [tts(t) for t in lines]
+    whole = tts("\n\n".join(l.rstrip(".!?") + "." if not l.rstrip().endswith(("!", "?", ".")) else l for l in lines))
+    parts = split_voice(whole, len(lines))
+    if parts is None:  # пауз не хватило — делим по длине текста
+        tot = sum(len(l) for l in lines)
+        parts, pos = [], 0
+        for l in lines:
+            k = int(len(whole) * len(l) / tot)
+            parts.append(whole[pos:pos + k])
+            pos += k
+    return [trim(p) for p in parts]
+
+
 def render(segs, out_path, voice=True):
     # голос → длительности
+    lines = [text for s in segs for _, text in s.voice]
+    audio = iter(voice_clips(lines, voice))
     clips = []  # (абсолютное время, сэмплы)
     t0 = 0.0
     for s in segs:
         need = s.dur
         for off, text in s.voice:
-            a = tts(text) if voice else array.array("h")
+            a = next(audio)
             clips.append((t0 + off, a))
             if not s.fixed:
                 need = max(need, off + len(a) / SR + 0.35)
