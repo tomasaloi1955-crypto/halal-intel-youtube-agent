@@ -177,7 +177,36 @@
   ],
   "drafts": [],
   "pending": [],
-  "queue": [],
+  "queue": [
+    {
+      "id": "20261225_030011_f7ed",
+      "kind": "lesson",
+      "day": null,
+      "texts": {
+        "hook": "Математическая задачка",
+        "title": "Математическая задачка с финиками для всей семьи от Tamra",
+        "caption": "Увлекательная задачка на умножение и сложение для детей и родителей. Решайте вместе с учительницей Хадижей из школы Tamra.\n\nВедёт Хадижа, учительница Tamra School.\nПопробуйте неделю бесплатно, ссылка в профиле.",
+        "hashtags": [
+          "#математика",
+          "#задачка",
+          "#дети",
+          "#Tamra",
+          "#tamraschool",
+          "#онлайншкола"
+        ],
+        "subtitles": []
+      },
+      "video_file_id": "BAACAgIAAxkDAAP7ay3caiKDkztCRs4dMwABnf3SHA6AAAIKrQACmc9wSfCNReeeDa-tPQQ",
+      "media": [],
+      "notes": [],
+      "lesson": {
+        "rubric": "puzzle",
+        "subject": "math",
+        "topic": "Продолжи числовой ряд"
+      },
+      "slot": "2026-12-25"
+    }
+  ],
   "publish_hour": 19,
   "last_publish_date": "2026-12-24",
   "last_fail_notice": "2026-10-19",
@@ -189,16 +218,16 @@
   },
   "lessons": {
     "cursor": {
-      "n": 9,
+      "n": 10,
       "minute": 5,
       "math": 2,
-      "puzzle": 2,
+      "puzzle": 3,
       "russian": 1,
       "parents": 2,
       "english": 1,
       "arabic": 1
     },
-    "last_date": "2026-12-24"
+    "last_date": "2026-12-25"
   },
   "meta_refresh_check": "2026-12-25"
 }
