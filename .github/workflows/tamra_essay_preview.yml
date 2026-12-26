@@ -1,0 +1,50 @@
+name: tamra-essay-preview
+
+# Пробник рубрики «Минусы обычной школы» (tamra/essay.py): собирает выпуск с голосом Sulafat
+# и кладёт mp4 в ветку tamra-essay-files. Ничего не публикует.
+on:
+  push:
+    branches: [tamra-essay]
+    paths: ["tamra/essay.py", "tamra/essay_bank.py", ".github/workflows/tamra_essay_preview.yml"]
+  workflow_dispatch:
+    inputs:
+      n: {description: "номер выпуска (0–7)", default: "0"}
+
+permissions:
+  contents: write
+
+jobs:
+  preview:
+    runs-on: ubuntu-latest
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with: {python-version: "3.11"}
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - run: pip install Pillow==10.4.0 requests
+      - name: Собрать выпуск
+        env:
+          GEMINI_TTS_API_KEY: ${{ secrets.GEMINI_TTS_API_KEY }}
+          TAMRA_GEMINI_API_KEY: ${{ secrets.TAMRA_GEMINI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          N: ${{ github.event.inputs.n || '0' }}
+        run: |
+          mkdir -p out
+          python -m tamra.essay --n "$N" --out "out/tamra_minusy_shkoly_$N.mp4"
+          ls -la out
+      - name: Положить в ветку tamra-essay-files
+        run: |
+          git config user.name "tamra-bot"
+          git config user.email "tamra-bot@users.noreply.github.com"
+          cp out/*.mp4 /tmp/
+          git fetch origin tamra-essay-files || true
+          if git rev-parse --verify -q origin/tamra-essay-files; then
+            git checkout -B tamra-essay-files origin/tamra-essay-files
+          else
+            git checkout --orphan tamra-essay-files && git rm -rq --cached . && find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
+          fi
+          cp /tmp/tamra_minusy_shkoly_*.mp4 .
+          git add tamra_minusy_shkoly_*.mp4
+          git commit -m "пробник рубрики «Минусы обычной школы» [skip ci]" || true
+          git push origin tamra-essay-files
