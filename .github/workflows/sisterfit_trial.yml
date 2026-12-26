@@ -1,0 +1,45 @@
+name: sisterfit-trial
+
+# Проба ИИ-анимации SisterFit через fal.ai (картинка + 2 клипа Kling по 5 с, ~$0,50 со счёта fal).
+# Запускается пушем этого файла в ветку sisterfit. Ничего не публикует: файлы — в ветку sisterfit-trial-files
+# и в чат уведомлений Telegram.
+on:
+  push:
+    branches: [sisterfit]
+    paths: [".github/workflows/sisterfit_trial.yml"]
+
+permissions:
+  contents: write
+
+jobs:
+  trial:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install requests python-dotenv
+      - name: Картинка и клипы
+        env:
+          FAL_KEY: ${{ secrets.FAL_KEY }}
+        run: python -m sisterfit.fal_trial
+      - name: В Telegram (чат уведомлений)
+        env:
+          TELEGRAM_BOT_TOKEN: ${{ secrets.TELEGRAM_BOT_TOKEN }}
+          TELEGRAM_ALERT_CHAT_ID: ${{ secrets.TELEGRAM_ALERT_CHAT_ID }}
+        run: |
+          python - <<'PY'
+          import glob, telegram_notify as t
+          for f in sorted(glob.glob("out/*.mp4")):
+              t.send_preview_video(f, "SisterFit: проба акварельной анимации (не опубликовано)")
+          PY
+      - name: В ветку sisterfit-trial-files
+        run: |
+          cd out && ls -la
+          git init -q -b sisterfit-trial-files
+          git config user.name "sisterfit-bot"
+          git config user.email "sisterfit-bot@users.noreply.github.com"
+          git add -A && git commit -qm "SisterFit: проба fal [skip ci]"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" sisterfit-trial-files
