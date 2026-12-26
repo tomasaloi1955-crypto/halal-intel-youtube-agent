@@ -126,3 +126,61 @@ CHALLENGE = [
 CHALLENGE_DAYS = 30
 
 CTA_VOICE = "Живые эфиры — в нашем клубе для сестёр. Ссылка в шапке профиля."
+
+
+# Мягкие тренировки (её просьба 26 дек): после родов, при диастазе, 50+ на стуле.
+# scene — что рисуем для ИИ-клипа; warn — короткая оговорка в ролике (на экране и голосом).
+DOCTOR_POSTPARTUM = "После родов начинай только после разрешения врача"
+DOCTOR_50 = "Если болят суставы или скачет давление — сначала посоветуйся с врачом"
+SOFT = [
+    {"id": "pp_breath", "group": "После родов и при диастазе", "name": "Дыхание животом",
+     "hook": "Живот после родов не уходит?", "scene": "lying on her back on the mat, knees bent, hands on belly",
+     "move": "slow deep breathing: belly and ribs rise on inhale, gently fall on exhale", "reps": "6 спокойных вдохов",
+     "tips": ["Вдох носом — рёбра и живот расширяются", "Выдох ртом — живот мягко опускается", "Плечи расслаблены"],
+     "warn": DOCTOR_POSTPARTUM},
+    {"id": "pp_core", "group": "После родов и при диастазе", "name": "Выдох с подтягиванием живота",
+     "hook": "Вместо скручиваний при диастазе", "scene": "lying on her back, knees bent, one hand on lower belly",
+     "move": "on each exhale she gently draws the lower belly in and holds, back stays still", "reps": "8 раз по 5 секунд",
+     "tips": ["На выдохе мягко подтяни низ живота", "Держи 5 секунд и продолжай дышать", "Спина и таз не двигаются"],
+     "warn": DOCTOR_POSTPARTUM + ". При диастазе — без скручиваний"},
+    {"id": "pp_tilt", "group": "После родов и при диастазе", "name": "Наклоны таза лёжа",
+     "hook": "Ноет поясница после родов?", "scene": "lying on her back, knees bent, feet on the mat",
+     "move": "small slow pelvic tilts: lower back gently presses to the mat and releases", "reps": "10 раз",
+     "tips": ["Движение маленькое и плавное", "На выдохе прижми поясницу к коврику", "Ягодицы не отрываются"],
+     "warn": DOCTOR_POSTPARTUM},
+    {"id": "pp_bridge", "group": "После родов и при диастазе", "name": "Ягодичный мостик",
+     "hook": "Вернуть ягодицы после родов", "scene": "lying on her back, knees bent, arms along the body",
+     "move": "slow glute bridges: hips rise on exhale, pause, lower down", "reps": "10 раз",
+     "tips": ["Поднимай таз на выдохе", "Наверху сожми ягодицы", "Живот не выпирает «гребнем»"],
+     "warn": DOCTOR_POSTPARTUM + ". При диастазе следи, чтобы живот не выпирал"},
+    {"id": "pp_floor", "group": "После родов и при диастазе", "name": "Мышцы тазового дна",
+     "hook": "Упражнение, которое никто не видит", "scene": "sitting upright on a chair, hands on knees",
+     "move": "calm seated breathing, almost no visible movement, posture tall and relaxed", "reps": "10 раз по 3–5 секунд",
+     "tips": ["На выдохе мягко подтяни мышцы тазового дна", "Держи 3–5 секунд, потом полностью расслабь", "Ягодицы и живот не напрягай"],
+     "warn": DOCTOR_POSTPARTUM},
+    {"id": "c_stand", "group": "50+ на стуле", "name": "Встать со стула без рук",
+     "hook": "Тяжело вставать с дивана?", "scene": "sitting on a sturdy chair, arms crossed on the chest",
+     "move": "slowly stands up from the chair without using hands and slowly sits back down", "reps": "8 раз",
+     "tips": ["Наклонись чуть вперёд и вставай", "Садись медленно, не плюхайся", "Тяжело — помогай себе руками"],
+     "warn": DOCTOR_50},
+    {"id": "c_knee", "group": "50+ на стуле", "name": "Разгибание ноги сидя",
+     "hook": "Колени слабеют?", "scene": "sitting upright on a chair, hands holding the seat",
+     "move": "slowly straightens one leg forward, holds, lowers it, then the other leg", "reps": "по 10 на каждую ногу",
+     "tips": ["Спина прямая", "Выпрями ногу и задержи на 2 секунды", "Опускай медленно"],
+     "warn": DOCTOR_50},
+    {"id": "c_arms", "group": "50+ на стуле", "name": "Руки вверх с бутылками воды",
+     "hook": "Сильные руки в любом возрасте", "scene": "sitting on a chair holding two small water bottles at shoulders",
+     "move": "slowly presses the water bottles up overhead and lowers them back to the shoulders", "reps": "10 раз",
+     "tips": ["Бутылки 0,5 литра — уже нагрузка", "Плечи вниз от ушей", "Выдох на подъёме"],
+     "warn": DOCTOR_50},
+    {"id": "c_march", "group": "50+ на стуле", "name": "Марш сидя",
+     "hook": "Кардио, не вставая со стула", "scene": "sitting upright on a chair, hands holding the seat",
+     "move": "seated marching: knees lift one after another, arms swing gently", "reps": "1 минута",
+     "tips": ["Поднимай колени по очереди", "Руки помогают", "Темп — как спокойная ходьба"],
+     "warn": DOCTOR_50},
+    {"id": "c_back", "group": "50+ на стуле", "name": "Сведение лопаток",
+     "hook": "Сутулость и тяжесть в спине?", "scene": "sitting upright on a chair, elbows bent at the sides",
+     "move": "squeezes the shoulder blades together, holds, then relaxes; chest opens", "reps": "10 раз",
+     "tips": ["Сведи лопатки, будто держишь между ними карандаш", "Держи 3 секунды", "Шею не напрягай"],
+     "warn": DOCTOR_50},
+]
