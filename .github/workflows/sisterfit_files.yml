@@ -1,0 +1,32 @@
+name: sisterfit-files
+
+# Кладёт готовые ролики-предпросмотры SisterFit (артефакт прошлого запуска) в ветку sisterfit-preview-files,
+# чтобы их можно было забрать без повторной озвучки. Ничего не публикует.
+on:
+  push:
+    branches: [sisterfit]
+    paths: [".github/workflows/sisterfit_files.yml"]
+
+permissions:
+  contents: write
+  actions: read
+
+jobs:
+  copy:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: sisterfit-preview
+          run-id: 51560220260
+          github-token: ${{ github.token }}
+          path: files
+      - name: В ветку sisterfit-preview-files
+        run: |
+          ls -la files
+          cd files
+          git init -q -b sisterfit-preview-files
+          git config user.name "sisterfit-bot"
+          git config user.email "sisterfit-bot@users.noreply.github.com"
+          git add -A && git commit -qm "SisterFit: пробные ролики 24 дек [skip ci]"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" sisterfit-preview-files
