@@ -10,7 +10,7 @@ name: sisterfit
 on:
   push:
     branches: [sisterfit]
-    paths: ["sisterfit/**", ".github/workflows/sisterfit.yml"]
+    paths: ["sisterfit/**", "!sisterfit/fal_trial.py", "!sisterfit/ref/**", ".github/workflows/sisterfit.yml"]
   schedule:
     - cron: "0 5 * * *"
   workflow_dispatch: {}
