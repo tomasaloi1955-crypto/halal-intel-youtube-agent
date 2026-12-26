@@ -1,5 +1,5 @@
-# essay.py — рубрика «Урок истории из 2050 года»: раз в неделю ролик о том, что привычная школа
-# устарела, и как это устроено в Tamra.
+# essay.py — рубрика «Минусы обычной школы»: раз в неделю ролик-история о том, чем плоха
+# обычная школа, и короткий призыв в Tamra.
 #
 # Формат взят с образца, который прислала основательница (декабрь 2026): плоская 2D-картинка,
 # смена сцены каждые 5–8 секунд, крупное число сверху, субтитры по 2–3 слова с подсветкой
@@ -40,7 +40,8 @@ RED = (214, 72, 64)
 UNIFORMS = [(52, 64, 98), (60, 72, 110), (48, 58, 88)]
 HIJABS = [(222, 214, 200), (120, 96, 140), (70, 110, 130), (180, 120, 110)]
 
-RUBRIC = "Урок истории из 2050 года"
+RUBRIC = "Минусы обычной школы"
+CUR = {}  # текущий шаг сценария (для сцен, которым нужны mark/girl)
 
 
 def _ff(names):
@@ -299,7 +300,7 @@ def sc_homework(t, p):
     d.polygon([(760, 380), (800, 380), (880, 560), (680, 560)], fill=(240, 190, 90))
     d.polygon([(680, 560), (880, 560), (1000, 1100), (560, 1100)], fill=(120, 96, 60))
     adult(d, 790, 1420, 1.55, dress=(90, 110, 130), hijab=(200, 190, 175))
-    kid(d, 360, 1150, 1.7, UNIFORMS[2], sit=True)
+    kid(d, 360, 1150, 1.7, UNIFORMS[2], sit=True, girl=CUR.get("girl", False), hijab=HIJABS[1])
     d.rectangle((120, 1100, 1000, 1130), fill=(150, 104, 66))
     d.rectangle((150, 1130, 170, 1400), fill=(110, 76, 48))
     d.rectangle((950, 1130, 970, 1400), fill=(110, 76, 48))
@@ -471,7 +472,7 @@ def sc_night(t, p):
     d.polygon([(330, 600), (360, 600), (520, 1080), (100, 1080)], fill=(70, 66, 40))
     for k in range(7):
         d.rectangle((640, 1080 - (k + 1) * 34, 860 - (k % 3) * 20, 1080 - k * 34), fill=[(170, 60, 60), (60, 110, 160), (200, 160, 60)][k % 3])
-    kid(d, 330, 1130, 1.7, UNIFORMS[1], sit=True)
+    kid(d, 330, 1130, 1.7, UNIFORMS[1], sit=True, girl=CUR.get("girl", False), hijab=HIJABS[1])
     d.rectangle((60, 1080, 1020, 1110), fill=(120, 84, 54))
     d.rectangle((90, 1110, 110, 1400), fill=(90, 64, 40))
     d.rectangle((970, 1110, 990, 1400), fill=(90, 64, 40))
@@ -493,7 +494,7 @@ def sc_paper(t, p):
         k = ease((p - 0.55) * 4)
         d.ellipse((640, 1080, 640 + 230 * k, 1080 + 230 * k), outline=RED, width=12)
         if k > 0.6:
-            text_c(d, (755, 1195), "3", 150, RED)
+            text_c(d, (755, 1195), CUR.get("mark", "3"), 150, RED)
     return im
 
 
@@ -572,7 +573,7 @@ def sc_grade(t, p):
     d.text((190, 545), "Математика", font=font(42), fill=(60, 70, 120))
     k = ease(p * 2)
     s = int(260 * (0.6 + 0.4 * k))
-    text_c(d, (810, 640), "3", s, RED)
+    text_c(d, (810, 640), CUR.get("mark", "3"), s, RED)
     return im
 
 
@@ -603,6 +604,259 @@ def sc_garden(t, p):
     for i in range(5):
         y = 900 + ((t * 120 + i * 90) % 300)
         d.ellipse((600 + i * 40, y, 630 + i * 40, y + 42), fill=(150, 80, 30))
+    return im
+
+
+def sc_sleep_desk(t, p):
+    im = bg((86, 64, 48), (60, 44, 34))
+    d = ImageDraw.Draw(im)
+    d.rectangle((0, 0, W, 600), fill=(60, 74, 78))
+    d.rectangle((140, 180, 940, 520), fill=(34, 64, 52))
+    for k in range(4):
+        d.line((190, 250 + k * 65, 190 + 520 - k * 60, 250 + k * 65), fill=(210, 220, 210), width=7)
+    text_c(d, (760, 300), "1812", 56, (230, 236, 226))
+    clock(d, 980, 120, 60, (t * 40) % 360, 200)
+    # ученик лёг на парту: туловище наклонено, голова на руках
+    x, y = 540, 1150
+    d.rounded_rectangle((x - 70, y - 150, x + 70, y - 20), 30, fill=UNIFORMS[0])
+    d.ellipse((x - 120, y - 120, x - 20, y - 30), fill=SKIN)
+    d.chord((x - 122, y - 124, x - 18, y - 60), 180, 360, fill=(60, 44, 34))
+    d.rounded_rectangle((x - 190, y - 60, x + 40, y - 20), 20, fill=UNIFORMS[0])
+    desk(d, x, y, 520)
+    for i in range(3):
+        yy = 950 - ((t * 45 + i * 60) % 180)
+        text_c(d, (x - 120 + i * 40, yy), "z", 60 + i * 14, (220, 226, 230), stroke=4)
+    return im
+
+
+def sc_stat(t, p):
+    im = bg((26, 34, 54), (16, 22, 36))
+    d = ImageDraw.Draw(im)
+    src = CUR.get("src")
+    if src:
+        text_c(d, (W / 2, 470), "источник: " + src, 34, (170, 184, 200), heavy=False)
+    # условная картинка «из многих»: ряд человечков, часть подсвечена
+    n, lit = 12, 4
+    for i in range(n):
+        r, c = divmod(i, 4)
+        x, y = 270 + c * 180, 760 + r * 250
+        on = i < lit and p * 3 > i * 0.25
+        col = GOLD if on else (90, 100, 120)
+        d.ellipse((x - 38, y - 150, x + 38, y - 74), fill=col)
+        d.rounded_rectangle((x - 50, y - 70, x + 50, y + 40), 30, fill=col)
+    return im
+
+
+def sc_morning(t, p):
+    im = bg((20, 26, 56), (40, 44, 80))
+    d = ImageDraw.Draw(im)
+    window(d, 620, 300, 960, 700, sky=(14, 18, 46), frame=(80, 80, 110))
+    for i in range(6):
+        d.ellipse((660 + i * 47, 340 + (i * 53) % 200, 666 + i * 47, 346 + (i * 53) % 200), fill=(220, 220, 240))
+    d.rectangle((0, 1250, W, H), fill=(56, 54, 80))
+    # будильник трясётся
+    sh = math.sin(t * 50) * 8 if (t % 1.2) < 0.7 else 0
+    clock(d, 230 + sh, 520, 110, 180, 195)
+    d.ellipse((140 + sh, 380, 200 + sh, 430), fill=(200, 60, 60))
+    d.ellipse((260 + sh, 380, 320 + sh, 430), fill=(200, 60, 60))
+    girl = CUR.get("girl", False)
+    kid(d, 470, 1400, 1.9, UNIFORMS[0], girl=girl, hijab=HIJABS[1], bag=True)
+    d.ellipse((440, 1040, 520, 1090), outline=(240, 120, 110), width=6)  # «болит»
+    d.rectangle((760, 900, 1000, 1400), fill=(110, 90, 70))
+    d.ellipse((960, 1140, 980, 1160), fill=GOLD)
+    return im
+
+
+def sc_bully(t, p):
+    im = bg((70, 80, 96), (46, 52, 64))
+    d = ImageDraw.Draw(im)
+    d.rectangle((0, 1300, W, H), fill=(90, 96, 104))
+    kid(d, 540, 1360, 1.8, UNIFORMS[2], girl=True, hijab=HIJABS[0], bag=True)
+    for i, (x, y) in enumerate(((190, 1300), (320, 1420), (780, 1420), (900, 1300))):
+        lean = math.sin(t * 6 + i) * 6
+        kid(d, x + lean, y, 1.3, UNIFORMS[i % 3])
+        if (t * 2 + i) % 2 < 1.4:
+            d.rounded_rectangle((x - 80, y - 330, x + 80, y - 250), 30, fill=(250, 246, 236))
+            text_c(d, (x, y - 290), "ха-ха", 38, INK)
+    d.line((310, 1220, 470, 1180), fill=SKIN, width=18)  # тянут за платок
+    return im
+
+
+def sc_chat(t, p):
+    im = bg((30, 34, 50), (20, 22, 34))
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle((250, 330, 830, 1390), 60, fill=(24, 26, 32))
+    d.rounded_rectangle((272, 360, 808, 1360), 44, fill=(220, 228, 236))
+    d.rounded_rectangle((272, 360, 808, 460), 44, fill=(70, 120, 180))
+    text_c(d, (540, 410), "Чат 5 «Б»", 40, WHITE)
+    d.rounded_rectangle((300, 500, 640, 800), 24, fill=(160, 168, 180))
+    d.ellipse((420, 560, 520, 660), fill=HIJABS[0])
+    d.ellipse((440, 580, 500, 640), fill=SKIN)
+    d.rounded_rectangle((330, 700, 610, 760), 16, fill=(240, 120, 110))
+    for i in range(6):
+        if p * 7 > i:
+            x = 320 + (i % 3) * 160
+            y = 840 + (i // 3) * 110
+            d.rounded_rectangle((x, y, x + 140, y + 80), 30, fill=WHITE if i % 2 else (210, 240, 210))
+            text_c(d, (x + 70, y + 40), "ха-ха" if i % 2 == 0 else "лол", 32, INK)
+    return im
+
+
+def sc_teacher_shrug(t, p):
+    im = bg((44, 60, 64), (28, 38, 42))
+    d = ImageDraw.Draw(im)
+    d.rectangle((90, 300, 990, 760), fill=(34, 70, 56))
+    adult(d, 650, 1420, 1.7, dress=(120, 50, 60))
+    up = 10 * math.sin(t * 3)
+    d.line((560, 1010, 470, 950 + up), fill=(120, 50, 60), width=34)
+    d.line((740, 1010, 830, 950 + up), fill=(120, 50, 60), width=34)
+    d.rounded_rectangle((150, 820, 600, 960), 40, fill=(250, 246, 236))
+    text_c(d, (375, 865), "не обращай", 40, INK)
+    text_c(d, (375, 915), "внимания", 40, INK)
+    kid(d, 230, 1420, 1.3, UNIFORMS[2], girl=True, hijab=HIJABS[0])
+    return im
+
+
+def sc_alone(t, p):
+    im = bg((60, 66, 84), (38, 42, 56))
+    d = ImageDraw.Draw(im)
+    window(d, 140, 330, 940, 900, sky=(150, 170, 190), frame=(110, 116, 130))
+    for i in range(5):
+        x = 260 + ((t * 60 + i * 140) % 600)
+        kid(d, x, 820, 0.6, (90, 100, 120))
+    d.rectangle((0, 1300, W, H), fill=(70, 74, 88))
+    d.rectangle((300, 1220, 780, 1250), fill=(120, 90, 60))
+    kid(d, 540, 1220, 1.7, UNIFORMS[1], girl=CUR.get("girl", True), hijab=HIJABS[0], sit=True)
+    return im
+
+
+def sc_raise_hand(t, p):
+    im = bg((112, 80, 58), (78, 54, 40))
+    d = ImageDraw.Draw(im)
+    d.rectangle((0, 0, W, 520), fill=(64, 80, 84))
+    _class(d, t, n_rows=3, n_cols=5, y0=600)
+    kid(d, 540, 1320, 2.0, UNIFORMS[0], sit=True)
+    h = 60 + 40 * (0.5 + 0.5 * math.sin(t * 2.5))
+    d.line((600, 1150, 640, 1150 - h), fill=UNIFORMS[0], width=26)
+    d.ellipse((622, 1130 - h - 22, 662, 1130 - h + 18), fill=SKIN)
+    desk(d, 540, 1330, 420)
+    text_c(d, (760, 920), "?", 110, GOLD, stroke=6)
+    return im
+
+
+def sc_yell(t, p):
+    im = bg((90, 30, 34), (50, 18, 22))
+    d = ImageDraw.Draw(im)
+    d.rectangle((90, 300, 990, 720), fill=(34, 70, 56))
+    adult(d, 760, 1420, 1.9, dress=(120, 50, 60))
+    sh = math.sin(t * 30) * 8
+    pts = []
+    cx, cy = 420 + sh, 820
+    for i in range(24):
+        a = i / 24 * 2 * math.pi
+        r = 230 if i % 2 == 0 else 170
+        pts.append((cx + math.cos(a) * r * 1.2, cy + math.sin(a) * r * 0.7))
+    d.polygon(pts, fill=(250, 240, 220))
+    text_c(d, (cx, cy), "!!!", 120, RED)
+    k = 1.0 - 0.25 * ease(p * 1.5)
+    kid(d, 280, 1420, 1.5 * k, UNIFORMS[0], bag=True)
+    return im
+
+
+def sc_books(t, p):
+    im = bg((240, 232, 214), (214, 200, 176))
+    d = ImageDraw.Draw(im)
+    for k in range(6):
+        w = 520 - k * 18
+        y = 1180 - k * 70
+        d.rectangle((540 - w / 2, y - 62, 540 + w / 2, y), fill=[(120, 60, 50), (60, 90, 130), (150, 120, 60), (80, 110, 80)][k % 4])
+        d.rectangle((540 - w / 2 + 20, y - 46, 540 + w / 2 - 20, y - 40), fill=(230, 220, 190))
+    d.rectangle((240, 500, 840, 760), fill=(250, 248, 238))
+    for k in range(7):
+        d.line((270, 530 + k * 32, 810 - (k * 37) % 120, 530 + k * 32), fill=(110, 110, 120), width=5)
+    for i in range(3):
+        a = t * 1.8 + i * 2.1
+        text_c(d, (540 + math.cos(a) * 330, 640 + math.sin(a) * 150), "?", 90, RED, stroke=5)
+    kid(d, 540, 1500, 1.4, UNIFORMS[2], girl=CUR.get("girl", False), hijab=HIJABS[1])
+    return im
+
+
+def sc_crush(t, p):
+    im = bg((112, 80, 58), (78, 54, 40))
+    d = ImageDraw.Draw(im)
+    d.rectangle((0, 0, W, 560), fill=(64, 80, 84))
+    d.rectangle((140, 160, 940, 500), fill=(34, 64, 52))
+    text_c(d, (540, 330), "a² + b² = c²", 70, (230, 236, 226))
+    kid(d, 280, 1220, 1.7, UNIFORMS[0], sit=True)
+    desk(d, 280, 1230, 330)
+    kid(d, 800, 1220, 1.7, UNIFORMS[2], girl=True, hijab=HIJABS[2], sit=True)
+    desk(d, 800, 1230, 330)
+    for i in range(8):
+        q = (i / 8 + t * 0.3) % 1.0
+        x = 330 + q * 400
+        y = 1000 - math.sin(q * math.pi) * 120
+        d.ellipse((x - 9, y - 9, x + 9, y + 9), fill=GOLD)
+    q = (t * 0.4) % 1.0
+    nx = 330 + q * 420
+    d.rectangle((nx - 30, 1100 - 20, nx + 30, 1100 + 20), fill=(250, 248, 238))
+    return im
+
+
+def sc_phone(t, p):
+    im = bg((214, 236, 222), (255, 246, 226))
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle((330, 330, 750, 1130), 50, fill=(24, 26, 32))
+    d.rounded_rectangle((350, 360, 730, 1100), 36, fill=(236, 240, 236))
+    for i, w in enumerate((300, 250, 280)):
+        if p * 4 > i:
+            y = 430 + i * 150
+            d.rounded_rectangle((380, y, 380 + w, y + 110), 30, fill=(46, 160, 110) if i % 2 == 0 else WHITE)
+    for k in range(4):
+        r = 60 + ((t * 80 + k * 30) % 120)
+        d.ellipse((480 - r * 0.6, 1180 - r * 0.2, 600 + r * 0.6, 1180 + r * 0.2), outline=(220, 250, 230), width=3)
+    kid(d, 820, 1500, 1.5, (46, 140, 110))
+    return im
+
+
+def sc_peers(t, p):
+    im = bg((70, 76, 90), (46, 50, 60))
+    d = ImageDraw.Draw(im)
+    d.rectangle((0, 1300, W, H), fill=(84, 86, 94))
+    for i, x in enumerate((220, 420, 640)):
+        kid(d, x, 1380, 1.4, (80, 70, 64))
+        if (t * 1.5 + i) % 2 < 1.3:
+            d.rounded_rectangle((x - 80, 860, x + 80, 940), 30, fill=(250, 246, 236))
+            text_c(d, (x, 900), "#@!", 40, RED)
+    kid(d, 880, 1420, 1.1, UNIFORMS[0], bag=True)
+    text_c(d, (880, 1060), "?", 80, GOLD, stroke=5)
+    return im
+
+
+def sc_peers_phone(t, p):
+    im = bg((40, 40, 56), (24, 24, 34))
+    d = ImageDraw.Draw(im)
+    d.rectangle((0, 1300, W, H), fill=(54, 54, 66))
+    kid(d, 380, 1380, 1.6, (80, 70, 64))
+    kid(d, 560, 1380, 1.6, (90, 76, 70))
+    glow = 0.5 + 0.5 * math.sin(t * 4)
+    d.rounded_rectangle((430, 1000, 510, 1120), 14, fill=lerp((80, 120, 200), (170, 200, 255), glow))
+    kid(d, 820, 1420, 1.1, UNIFORMS[0], bag=True)
+    return im
+
+
+def sc_question(t, p):
+    im = bg((30, 30, 46), (18, 18, 28))
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle((90, 620, 470, 1200), 40, fill=(214, 236, 222))
+    adult(d, 230, 1180, 1.1, dress=EMERALD)
+    kid(d, 360, 1180, 0.9, (46, 140, 110))
+    d.rounded_rectangle((610, 620, 990, 1200), 40, fill=(90, 92, 104))
+    for i, x in enumerate((690, 800, 910)):
+        kid(d, x, 1180, 0.9, (80, 70, 64))
+    text_c(d, (280, 1260), "семья", 46, CREAM)
+    text_c(d, (800, 1260), "коридор", 46, CREAM)
+    k = math.sin(t * 2)
+    kid(d, 540 + k * 40, 1500, 1.1, UNIFORMS[0], bag=True)
     return im
 
 
@@ -764,7 +1018,9 @@ def build(ep, workdir, out_path):
         st = seg["start"] - 0.2
         tt = now - st
         p = max(0.0, min(1.0, tt / max(0.5, nxt - st)))
-        scene = SCENES.get(seg["b"]["scene"], sc_future)
+        scene = SCENES.get(seg["b"]["scene"], sc_rows)
+        CUR.clear()
+        CUR.update(seg["b"])
         im = scene(tt, p)
         z = 1.0 + 0.05 * p
         if z > 1.001:
@@ -797,11 +1053,14 @@ def build(ep, workdir, out_path):
 
 
 def texts_for(ep):
+    srcs = sorted({b["src"] for b in ep["beats"] if b.get("src")})
     caption = (f"{ep['title']}. Рубрика «{RUBRIC}».\n\n"
-               "Tamra — онлайн-школа с ИИ-учителями: ребёнок идёт в своём темпе, около двух часов в день. "
+               "Tamra — онлайн-школа с ИИ-учителями: ребёнок учится дома, в своём темпе. "
                f"Бесплатный тест уровня — в боте {essay_bank.BOT}.")
+    if srcs:
+        caption += "\n\nИсточники: " + "; ".join(srcs) + "."
     return {"hook": ep["title"], "title": f"{ep['title']} | {RUBRIC}"[:90], "caption": caption,
-            "hashtags": ["#tamraschool", "#семейноеобучение", "#онлайншкола", "#школабудущего",
+            "hashtags": ["#tamraschool", "#семейноеобучение", "#онлайншкола", "#минусышколы",
                          "#мусульманскаясемья"], "subtitles": []}
 
 

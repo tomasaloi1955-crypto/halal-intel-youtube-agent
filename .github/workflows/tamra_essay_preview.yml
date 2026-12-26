@@ -1,6 +1,6 @@
 name: tamra-essay-preview
 
-# Пробник рубрики «Урок истории из 2050 года» (tamra/essay.py): собирает выпуск с голосом Sulafat
+# Пробник рубрики «Минусы обычной школы» (tamra/essay.py): собирает выпуск с голосом Sulafat
 # и кладёт mp4 в ветку tamra-essay-files. Ничего не публикует.
 on:
   push:
@@ -8,7 +8,7 @@ on:
     paths: ["tamra/essay.py", "tamra/essay_bank.py", ".github/workflows/tamra_essay_preview.yml"]
   workflow_dispatch:
     inputs:
-      n: {description: "номер выпуска (0–3)", default: "0"}
+      n: {description: "номер выпуска (0–7)", default: "0"}
 
 permissions:
   contents: write
@@ -31,7 +31,7 @@ jobs:
           N: ${{ github.event.inputs.n || '0' }}
         run: |
           mkdir -p out
-          python -m tamra.essay --n "$N" --out "out/tamra_urok_2050_$N.mp4"
+          python -m tamra.essay --n "$N" --out "out/tamra_minusy_shkoly_$N.mp4"
           ls -la out
       - name: Положить в ветку tamra-essay-files
         run: |
@@ -44,7 +44,7 @@ jobs:
           else
             git checkout --orphan tamra-essay-files && git rm -rq --cached . && find . -mindepth 1 -maxdepth 1 ! -name .git -exec rm -rf {} +
           fi
-          cp /tmp/tamra_urok_2050_*.mp4 .
-          git add tamra_urok_2050_*.mp4
-          git commit -m "пробник рубрики 2050 [skip ci]" || true
+          cp /tmp/tamra_minusy_shkoly_*.mp4 .
+          git add tamra_minusy_shkoly_*.mp4
+          git commit -m "пробник рубрики «Минусы обычной школы» [skip ci]" || true
           git push origin tamra-essay-files
