@@ -22,10 +22,9 @@ IMG_PROMPT = (
     "facing the viewer, full body from head to feet, feet shoulder-width apart, arms relaxed along the body, ready to "
     "start squats. The tunic reaches below the knees. Vertical 9:16, nothing tight or revealing, no text, no logo.")
 
-VIDEO_PROMPT = (
-    "Front view. The woman in a niqab squats down slowly with arms stretched forward, holds for a moment, and rises up; "
-    "smooth natural motion, correct form, knees over toes, feet stay on the mat. Static camera, soft watercolor "
-    "illustration style preserved, the niqab always covers the lower face, loose modest clothing.")
+from sisterfit.bank import SQUAT_MOVE  # техника сверена с NHS/ACE (её правило 26 дек)
+VIDEO_PROMPT = ("Front view. The woman in a niqab does a " + SQUAT_MOVE + ". Smooth natural motion. Static camera, "
+                "soft watercolor illustration style preserved, the niqab always covers the lower face, loose modest clothing.")
 # сравнение: одна и та же картинка и подсказка на двух моделях
 VIDEO_MODELS = [
     ("kling", "fal-ai/kling-video/v2.5-turbo/standard/image-to-video",
