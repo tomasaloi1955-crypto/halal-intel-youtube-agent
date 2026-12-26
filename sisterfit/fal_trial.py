@@ -30,7 +30,7 @@ VIDEO_PROMPT = (
 VIDEO_MODELS = [
     ("kling", "fal-ai/kling-video/v2.5-turbo/standard/image-to-video",
      {"duration": "5", "cfg_scale": 0.5}),
-    ("ltx", "fal-ai/ltx-video/image-to-video", {}),
+    # LTX убран по её слову 26 дек («ужас, не используй») — только Kling
 ]
 NEG = ("uncovered mouth, uncovered nose, hair, extra fingers, extra limbs, deformed hands, distorted body, tight clothes, "
        "exposed skin, style change, photo realistic, text")
