@@ -252,7 +252,7 @@ def advance(st, kind, item):
 def texts(kind, item):
     """Название, описание, теги."""
     link = "https://t.me/" + BOT.lstrip("@")
-    tail = (f"\n\nПолные тренировки для сестёр — в закрытом канале. Вход через бота: {link}\n"
+    tail = (f"\n\nЖивые эфиры — в нашем клубе для сестёр. Вход через бота: {link}\n"
             "Дома, без инвентаря, 25–30 минут.\n\n#SisterFit #тренировкидома #спортдлясестёр #мусульманка #здоровье")
     if kind == "exercise":
         title = f"Упражнение дня: {item['name']} — дома без инвентаря"
@@ -389,7 +389,7 @@ def publish(video, kind, item):
         for org in buffer_poster.organizations():
             for ch in buffer_poster.channels(org["id"]):
                 if ch["id"] == ch_id:
-                    caption = f"{title}\n\nПолные тренировки — в закрытом канале для сестёр, бот {BOT} в профиле.\n#SisterFit #тренировкидома #спортдлясестёр"
+                    caption = f"{title}\n\nЖивые эфиры — в нашем клубе для сестёр, ссылка в шапке профиля.\n#SisterFit #тренировкидома #спортдлясестёр"
                     buffer_poster.post_video(video, caption, org["id"], ch, ai_generated=True)
                     done.append(f"TikTok {ch.get('name')}")
     else:
