@@ -189,7 +189,37 @@
   ],
   "drafts": [],
   "pending": [],
-  "queue": [],
+  "queue": [
+    {
+      "id": "20261226_030000_3a13",
+      "kind": "lesson",
+      "day": null,
+      "texts": {
+        "hook": "Правило ЧА-ЩА и ЧУ-ЩУ",
+        "title": "Правило ЧА-ЩА и ЧУ-ЩУ за минуту без ошибок",
+        "caption": "Учимся правильно писать сочетания ча-ща и чу-щу с учительницей Марьям из школы Tamra. Простые примеры для детей.\n\nВедёт Марьям, учительница Tamra School.\nПопробуйте неделю бесплатно, ссылка в профиле.",
+        "hashtags": [
+          "#русскийязык",
+          "#школа",
+          "#дети",
+          "#учеба",
+          "#tamraschool",
+          "#урокзаминуту",
+          "#онлайншкола"
+        ],
+        "subtitles": []
+      },
+      "video_file_id": "BAACAgIAAxkDAAP_ay8t_q03SnYJ26oXeit-npCSXWQAAtGqAAKZz3hJsj4u5YHAuik9BA",
+      "media": [],
+      "notes": [],
+      "lesson": {
+        "rubric": "minute",
+        "subject": "russian",
+        "topic": "ЧА-ЩА с буквой А, ЧУ-ЩУ с буквой У"
+      },
+      "slot": "2026-12-26"
+    }
+  ],
   "publish_hour": 19,
   "last_publish_date": "2026-12-25",
   "last_fail_notice": "2026-10-19",
@@ -201,16 +231,16 @@
   },
   "lessons": {
     "cursor": {
-      "n": 10,
-      "minute": 5,
+      "n": 11,
+      "minute": 6,
       "math": 2,
       "puzzle": 3,
-      "russian": 1,
+      "russian": 2,
       "parents": 2,
       "english": 1,
       "arabic": 1
     },
-    "last_date": "2026-12-25"
+    "last_date": "2026-12-26"
   },
   "meta_refresh_check": "2026-12-26"
 }
