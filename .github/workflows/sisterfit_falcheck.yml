@@ -1,0 +1,23 @@
+name: sisterfit-falcheck
+
+# Проверка ключа fal.ai без трат: есть ли секрет FAL_KEY и принимает ли его fal
+# (запрос статуса несуществующей задачи: неверный ключ → 401/403, верный → 404/400/422). Ничего не генерирует.
+on:
+  push:
+    branches: [sisterfit]
+    paths: [".github/workflows/sisterfit_falcheck.yml"]
+
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Ключ fal
+        env:
+          FAL_KEY: ${{ secrets.FAL_KEY }}
+        run: |
+          if [ -z "$FAL_KEY" ]; then echo "FAL_KEY: НЕТ"; exit 0; fi
+          echo "FAL_KEY: есть (длина ${#FAL_KEY})"
+          code=$(curl -s -o /tmp/r.txt -w "%{http_code}" -H "Authorization: Key $FAL_KEY" \
+            "https://queue.fal.run/fal-ai/kling-video/requests/00000000-0000-0000-0000-000000000000/status")
+          echo "fal ответ: HTTP $code"
+          head -c 300 /tmp/r.txt; echo
