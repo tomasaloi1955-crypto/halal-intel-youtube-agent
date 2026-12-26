@@ -13,14 +13,16 @@ import urllib.request
 KEY = os.environ["FAL_KEY"]
 OUT = "out"
 REF = os.path.join(os.path.dirname(__file__), "ref", "obrazec_akvarel.jpg")
+REF2 = os.path.join(os.path.dirname(__file__), "ref", "obrazec_nikab.jpg")
 
 IMG_PROMPT = (
-    "Use the reference image for the exact art style: soft watercolor and pencil illustration, warm beige palette, "
-    "cozy living room with sofa, wooden side table with a mug, green potted plants, sunlight patches on a wooden floor, "
-    "a light exercise mat. Draw the same modest Muslim woman STANDING upright in the middle of the mat, facing the viewer, "
-    "full body visible from the chin down to the feet. The top edge of the frame cuts just below the mouth so the face "
-    "and head are not visible, only the draped light beige hijab around the neck and shoulders. She wears a loose long "
-    "light beige tunic with long sleeves that reaches BELOW THE KNEES, and loose light trousers gathered at the ankles. "
+    "Image 1 sets the exact art style and scene: soft watercolor and pencil illustration, warm beige palette, cozy "
+    "living room with sofa, wooden side table with a mug, green potted plants, sunlight patches on a wooden floor, a light "
+    "exercise mat. Image 2 shows only the clothing idea: a NIQAB. Draw one modest Muslim woman STANDING upright in the "
+    "middle of the mat, facing the viewer, in the watercolor style of image 1. She wears a light beige khimar and a niqab: "
+    "her whole face is completely covered by opaque light beige fabric, no eyes, no skin of the face visible at all. "
+    "The top edge of the frame cuts at the chin so the head is mostly out of frame. She wears a loose long light beige "
+    "tunic with long sleeves that reaches BELOW THE KNEES, loose light trousers gathered at the ankles, light socks. "
     "Feet shoulder-width apart, arms relaxed along the body, ready to start squats. Vertical 9:16 composition, "
     "nothing tight or revealing, no text, no logo.")
 
@@ -30,10 +32,10 @@ VIDEO_PROMPTS = [
      "arms. Two calm repetitions. Static camera, the head always stays above the frame, watercolor style unchanged, "
      "clothes stay loose and long."),
     ("Front view. The woman squats down slowly with arms stretched forward, holds for a moment, and rises up; "
-     "smooth natural motion, correct form, feet stay on the mat. Static camera, head out of frame, soft watercolor "
-     "illustration style preserved, loose modest clothing."),
+     "smooth natural motion, correct form, feet stay on the mat. Static camera, soft watercolor illustration style "
+     "preserved; the face is always fully covered by an opaque niqab, no eyes; loose modest clothing."),
 ]
-NEG = ("face, eyes, head visible, extra fingers, extra limbs, deformed hands, distorted body, tight clothes, "
+NEG = ("uncovered face, eyes, visible face skin, hair, extra fingers, extra limbs, deformed hands, distorted body, tight clothes, "
        "exposed skin, style change, photo realistic, text")
 
 
@@ -70,7 +72,8 @@ def download(url, path):
 def main():
     os.makedirs(OUT, exist_ok=True)
     ref = "data:image/jpeg;base64," + base64.b64encode(open(REF, "rb").read()).decode()
-    body = {"prompt": IMG_PROMPT, "image_urls": [ref], "num_images": 1, "output_format": "png", "aspect_ratio": "9:16"}
+    ref2 = "data:image/jpeg;base64," + base64.b64encode(open(REF2, "rb").read()).decode()
+    body = {"prompt": IMG_PROMPT, "image_urls": [ref, ref2], "num_images": 1, "output_format": "png", "aspect_ratio": "9:16"}
     try:
         res = call("fal-ai/nano-banana/edit", body, "картинка")
     except RuntimeError as e:

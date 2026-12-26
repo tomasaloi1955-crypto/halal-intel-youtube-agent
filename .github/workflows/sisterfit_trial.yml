@@ -1,7 +1,7 @@
 name: sisterfit-trial
 
 # Проба ИИ-анимации SisterFit через fal.ai (картинка + 2 клипа Kling по 5 с, ~$0,50 со счёта fal).
-# Запускается пушем этого файла в ветку sisterfit. Ничего не публикует: файлы — в ветку sisterfit-trial-files
+# Запускается пушем этого файла в ветку sisterfit. Проба 2 (26 дек): сестра в никабе. Ничего не публикует: файлы — в ветку sisterfit-trial-files
 # и в чат уведомлений Telegram.
 on:
   push:
@@ -33,7 +33,7 @@ jobs:
           python - <<'PY'
           import glob, telegram_notify as t
           for f in sorted(glob.glob("out/*.mp4")):
-              t.send_preview_video(f, "SisterFit: проба акварельной анимации (не опубликовано)")
+              t.send_preview_video(f, "SisterFit: проба в никабе, акварель (не опубликовано)")
           PY
       - name: В ветку sisterfit-trial-files
         run: |
