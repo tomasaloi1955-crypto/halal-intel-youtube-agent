@@ -242,5 +242,9 @@
     },
     "last_date": "2026-12-26"
   },
-  "meta_refresh_check": "2026-12-26"
+  "meta_refresh_check": "2026-12-26",
+  "essays": {
+    "n": 0,
+    "last_date": null
+  }
 }
