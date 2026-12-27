@@ -136,10 +136,10 @@ CTA_VOICE = "Живые эфиры — в нашем клубе для сест�
 # scene — что рисуем; move — техника для ИИ-клипа (англ.); warn — оговорка в ролике; source — откуда техника.
 DOCTOR_POSTPARTUM = "После родов начинай только после разрешения врача"
 DOCTOR_50 = "Если болят суставы или скачет давление — сначала посоветуйся с врачом"
-SQUAT_MOVE = ("controlled bodyweight squat: feet slightly wider than shoulder-width, toes slightly out, both arms "
-              "stretched straight forward at shoulder height; hips go back and down until the knees are bent to about "
-              "90 degrees and thighs are no lower than parallel to the floor; knees track over the toes and never cave "
-              "inward; heels stay flat; back straight, chest up; then she stands up slowly")
+SQUAT_MOVE = ("shallow controlled half squat: feet slightly wider than shoulder-width, toes slightly out; BOTH ARMS ARE "
+              "STRAIGHT FORWARD AT SHOULDER HEIGHT THE WHOLE TIME; hips go back and only a little down, knees bend to "
+              "about 90 degrees at most, thighs stay ABOVE parallel to the floor, never a deep squat; knees track over "
+              "the toes and never cave inward; heels stay flat; back straight, chest up; then she stands up slowly")
 SOFT = [
     {"id": "pp_core", "group": "После родов и при диастазе", "name": "Глубокие мышцы живота на выдохе",
      "hook": "Вместо скручиваний при диастазе",
@@ -153,9 +153,10 @@ SOFT = [
      "source": "NHS: Postnatal exercises (Gloucestershire)"},
     {"id": "pp_tilt", "group": "После родов и при диастазе", "name": "Наклон таза лёжа",
      "hook": "Ноет поясница после родов?",
-     "scene": "lying on her back on the mat, knees bent, feet flat, arms along the body",
-     "move": ("first gently draws the lower belly in, then tilts the pelvis back so the lower back flattens onto the mat, "
-              "holds, and releases; small slow movement, buttocks stay on the mat"),
+     "scene": ("lying flat on her back on the mat, seen from the side in profile, knees bent, both feet flat on the mat, "
+               "arms along the body, buttocks and back resting on the mat"),
+     "move": ("pelvic tilt: buttocks and hips stay on the mat the whole time; she only gently flattens her lower back "
+              "onto the mat, holds, and releases; a very small slow movement, no lifting of the hips"),
      "reps": "5 раз, задержка до 10 секунд",
      "tips": ["Сначала подтяни низ живота", "Прижми поясницу к коврику", "Ягодицы не отрываются"],
      "warn": DOCTOR_POSTPARTUM, "source": "NHS: Postnatal exercises (Gloucestershire)"},
@@ -169,9 +170,11 @@ SOFT = [
      "warn": DOCTOR_POSTPARTUM, "source": "NHS: Postnatal exercises (Gloucestershire)"},
     {"id": "pp_bridge", "group": "После родов и при диастазе", "name": "Ягодичный мостик",
      "hook": "Вернуть силу ягодицам после родов",
-     "scene": "lying on her back on the mat, knees bent, feet flat hip-width apart, arms along the body",
-     "move": ("glute bridge: on the exhale she squeezes the buttocks and slowly lifts the hips until the body forms a "
-              "straight line from shoulders to knees, pauses, then slowly lowers; arms stay by her sides"),
+     "scene": ("lying flat on her back on the mat, seen from the side in profile, knees bent, both feet flat hip-width "
+               "apart, arms along the body"),
+     "move": ("glute bridge seen from the side: she slowly lifts her hips off the mat until shoulders, hips and knees form "
+              "a straight line, pauses at the top, then slowly lowers the hips back to the mat; shoulders and feet stay "
+              "on the mat; repeat twice"),
      "reps": "8 раз",
      "tips": ["Поднимай таз на выдохе", "Наверху сожми ягодицы", "Живот не выпирает «гребнем»"],
      "warn": DOCTOR_POSTPARTUM + ". При диастазе следи, чтобы живот не выпирал",

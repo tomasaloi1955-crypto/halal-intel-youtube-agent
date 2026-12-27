@@ -16,7 +16,7 @@ jobs:
     runs-on: ubuntu-latest
     timeout-minutes: 90
     env:
-      SOFT_IDS: ""
+      SOFT_IDS: "pp_squat,pp_tilt,pp_bridge"  # переделка 27 дек: присед глубокий и руки вниз, лёжа плохо видно
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
