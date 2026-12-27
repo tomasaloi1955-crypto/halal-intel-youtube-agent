@@ -181,7 +181,8 @@ SOFT = [
      "source": "NHS: Postnatal exercises (Gloucestershire), этап 2"},
     {"id": "pp_squat", "group": "После родов и при диастазе", "name": "Мягкий присед",
      "hook": "Ноги и ягодицы после родов",
-     "scene": "standing upright on the mat, feet slightly wider than shoulders, arms along the body",
+     "scene": ("standing upright on the mat, feet slightly wider than shoulders, both arms stretched straight forward "
+               "at shoulder height, palms down, parallel to the floor"),
      "move": SQUAT_MOVE,
      "reps": "8 раз",
      "tips": ["Колени сгибай примерно до прямого угла", "Колени не заваливаются внутрь", "Руки вперёд, пятки на полу"],
