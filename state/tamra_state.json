@@ -201,7 +201,37 @@
   ],
   "drafts": [],
   "pending": [],
-  "queue": [],
+  "queue": [
+    {
+      "id": "20261227_030020_93ee",
+      "kind": "lesson",
+      "day": null,
+      "texts": {
+        "hook": "Учёба по два часа в день",
+        "title": "Почему в школе Tamra учатся всего два часа в день?",
+        "caption": "Узнайте, как дети успевают освоить школьную программу за два часа в день и почему у них остается время на семью и спорт.\n\nВедёт Хадижа, учительница Tamra School.\nПопробуйте неделю бесплатно, ссылка в профиле.",
+        "hashtags": [
+          "#Tamra",
+          "#Школа",
+          "#Обучение",
+          "#Дети",
+          "#tamraschool",
+          "#семейноеобучение",
+          "#онлайншкола"
+        ],
+        "subtitles": []
+      },
+      "video_file_id": "BAACAgIAAxkDAAIBA2swf3nYBDo1dfw5Dqr8Tyjd3DZHAAKKugAC-yKASUkP7XcTAAG5aj0E",
+      "media": [],
+      "notes": [],
+      "lesson": {
+        "rubric": "parents",
+        "subject": "parents",
+        "topic": "Почему в Tamra учатся около 2 часов в день"
+      },
+      "slot": "2026-12-27"
+    }
+  ],
   "publish_hour": 19,
   "last_publish_date": "2026-12-26",
   "last_fail_notice": "2026-10-19",
@@ -213,16 +243,16 @@
   },
   "lessons": {
     "cursor": {
-      "n": 11,
+      "n": 12,
       "minute": 6,
       "math": 2,
       "puzzle": 3,
       "russian": 2,
-      "parents": 2,
+      "parents": 3,
       "english": 1,
       "arabic": 1
     },
-    "last_date": "2026-12-26"
+    "last_date": "2026-12-27"
   },
   "meta_refresh_check": "2026-12-27",
   "essays": {
