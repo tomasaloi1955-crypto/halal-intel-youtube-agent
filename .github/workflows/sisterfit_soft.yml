@@ -1,0 +1,39 @@
+name: sisterfit-soft
+
+# Клипы Kling для 10 мягких тренировок SisterFit (по её да 27 дек, $2,50–4 со счёта fal).
+# Запуск — пуш этого файла в ветку sisterfit. SOFT_IDS пусто = все 10; через запятую — переделать только эти.
+# Ничего не публикует: файлы складываются в ветку sisterfit-soft-clips (старые клипы не стираются).
+on:
+  push:
+    branches: [sisterfit]
+    paths: [".github/workflows/sisterfit_soft.yml"]
+
+permissions:
+  contents: write
+
+jobs:
+  clips:
+    runs-on: ubuntu-latest
+    timeout-minutes: 90
+    env:
+      SOFT_IDS: ""
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - name: Картинки и клипы
+        env:
+          FAL_KEY: ${{ secrets.FAL_KEY }}
+        run: python -m sisterfit.fal_soft
+      - name: В ветку sisterfit-soft-clips
+        run: |
+          ls -la out
+          git clone -q --depth 1 --branch sisterfit-soft-clips "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" clips \
+            || { mkdir clips && cd clips && git init -q -b sisterfit-soft-clips && cd ..; }
+          cp out/* clips/
+          cd clips
+          git config user.name "sisterfit-bot"
+          git config user.email "sisterfit-bot@users.noreply.github.com"
+          git add -A && git commit -qm "SisterFit: клипы мягких тренировок [skip ci]" || exit 0
+          git push "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" sisterfit-soft-clips
