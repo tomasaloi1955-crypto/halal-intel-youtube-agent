@@ -14,6 +14,7 @@
 #   Telegram-канал: подключается из бота командой «канал» (бот должен быть админом канала),
 #     публикует тот же бот (TAMRA_TG_TOKEN)
 import os
+import re
 import json
 import time
 import requests
@@ -76,6 +77,39 @@ def _with_ai_note(caption, limit):
     if not ai_label():
         return caption[:limit]
     return caption[:limit - len(AI_NOTE) - 3].rstrip() + "\n\n" + AI_NOTE
+
+
+# Бот школы, куда ведут ролики (неделя бесплатно). Ссылка — в описании YouTube и в подписи
+# и кнопке под роликом в Telegram-канале. Метка ?start=ad_shorts_yt / _tg попадает в воронку
+# рекламы на сайте (кабинет /staff), видно, откуда пришла семья. Выключить: TAMRA_BOT_LINK=off.
+BOT_LINE = "👉 Неделя бесплатно в боте школы:"
+
+
+def school_bot():
+    if _env("TAMRA_BOT_LINK").lower() in ("off", "0", "false", "no"):
+        return ""
+    return (_env("TAMRA_SCHOOL_BOT") or "Tolibatulgilm_bot").lstrip("@")
+
+
+def bot_url(src):
+    bot = school_bot()
+    return f"https://t.me/{bot}?start=ad_shorts_{src}" if bot else ""
+
+
+def _with_bot(caption, src, limit=5000, extra=""):
+    """Подпись со ссылкой на бота в конце (и строкой extra после неё). Если ссылка на бота
+    уже есть — только добавляем метку источника; длинную подпись режем до limit сверху."""
+    bot = school_bot()
+    if not bot:
+        tail = ("\n\n" + extra) if extra else ""
+        return caption[:limit - len(tail)].rstrip() + tail
+    plain = re.compile(rf"https?://t\.me/{re.escape(bot)}(?![?/\w])", re.I)
+    if re.search(rf"t\.me/{re.escape(bot)}", caption, re.I):
+        caption = plain.sub(bot_url(src), caption)
+        tail = ("\n\n" + extra) if extra else ""
+    else:
+        tail = f"\n\n{BOT_LINE}\n{bot_url(src)}" + (("\n\n" + extra) if extra else "")
+    return caption[:limit - len(tail)].rstrip() + tail
 
 
 def youtube_short(video_path, title, description, tags, token_json=None, thumb=None):
@@ -167,7 +201,7 @@ def tiktok(video_path, caption):
     return pid
 
 
-def telegram_channel(video_path, caption, channel):
+def telegram_channel(video_path, caption, channel, button_url=""):
     """Ролик в Telegram-канал. channel — {"id", "username", "title"} из состояния бота.
     Возвращает ссылку на пост (или «опубликовано», если у канала нет адреса)."""
     if not channel:
@@ -178,7 +212,10 @@ def telegram_channel(video_path, caption, channel):
     with open(video_path, "rb") as f:
         r = requests.post(f"https://api.telegram.org/bot{token}/sendVideo",
                           data={"chat_id": channel["id"], "caption": caption[:1024],
-                                "supports_streaming": "true"},
+                                "supports_streaming": "true",
+                                **({"reply_markup": json.dumps({"inline_keyboard": [[
+                                    {"text": "🌴 Открыть бота Tamra", "url": button_url}]]})}
+                                   if button_url else {})},
                           files={"video": (os.path.basename(video_path), f, "video/mp4")},
                           timeout=600)
     res = r.json()
@@ -233,7 +270,8 @@ def publish_all(video_path, texts, caption, yt_token=None, thumb=None, tg_channe
     jobs = [
         ("Instagram", instagram,
          lambda r: (f"выйдет через пару минут (@{r[7:]})" if str(r).startswith("buffer:") else "опубликовано")),
-        ("YouTube", lambda: youtube_short(video_path, texts["title"], caption, tags, yt_token, thumb),
+        ("YouTube", lambda: youtube_short(video_path, texts["title"], _with_bot(caption, "yt"), tags,
+                                          yt_token, thumb),
          lambda r: f"https://youtube.com/shorts/{r}"),
         ("Threads", threads,
          lambda r: (f"выйдет через пару минут (@{r[7:]})" if str(r).startswith("buffer:") else "опубликовано")),
@@ -241,7 +279,9 @@ def publish_all(video_path, texts, caption, yt_token=None, thumb=None, tg_channe
          lambda r: (f"выйдет через пару минут (@{r[7:]})" if str(r).startswith("buffer:")
                     else "опубликовано" if _env("TAMRA_TIKTOK_DIRECT_POST").lower() in ("1", "true", "yes")
                     else "в черновиках — открой TikTok и нажми «Опубликовать»")),
-        ("Telegram", lambda: telegram_channel(video_path, _with_ai_note(caption, 1024), tg_channel),
+        ("Telegram", lambda: telegram_channel(
+            video_path, _with_bot(caption, "tg", 1018, AI_NOTE if ai_label() else ""), tg_channel,
+            button_url=bot_url("tg")),
          lambda r: r if r.startswith("http") else "опубликовано"),
     ]
     results = {}
