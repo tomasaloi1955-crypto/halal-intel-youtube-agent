@@ -213,7 +213,37 @@
   ],
   "drafts": [],
   "pending": [],
-  "queue": [],
+  "queue": [
+    {
+      "id": "20261228_030015_e6e4",
+      "kind": "lesson",
+      "day": null,
+      "texts": {
+        "hook": "Глагол to be",
+        "title": "Английский глагол to be за минуту для детей",
+        "caption": "Учимся правильно использовать глагол to be в английском языке: am, is, are на простых примерах вместе с учительницей школы Tamra.\n\nВедёт Марьям, учительница Tamra School.\nПодпишитесь на канал: каждый день новый урок.\n\n👉 Неделя бесплатно в боте школы:\nhttps://t.me/Tolibatulgilm_bot",
+        "hashtags": [
+          "#английский",
+          "#уроки",
+          "#дети",
+          "#tamra",
+          "#tamraschool",
+          "#урокзаминуту",
+          "#онлайншкола"
+        ],
+        "subtitles": []
+      },
+      "video_file_id": "BAACAgIAAxkDAAIBDGsx0QptcL6CJnz5MqCSBK9MqeBcAAIMvAAC-YuISZIvAY0jDcNOPQQ",
+      "media": [],
+      "notes": [],
+      "lesson": {
+        "rubric": "minute",
+        "subject": "english",
+        "topic": "Глагол to be: am, is, are"
+      },
+      "slot": "2026-12-28"
+    }
+  ],
   "publish_hour": 19,
   "last_publish_date": "2026-12-27",
   "last_fail_notice": "2026-10-19",
@@ -225,16 +255,16 @@
   },
   "lessons": {
     "cursor": {
-      "n": 12,
-      "minute": 6,
+      "n": 13,
+      "minute": 7,
       "math": 2,
       "puzzle": 3,
       "russian": 2,
       "parents": 3,
-      "english": 1,
+      "english": 2,
       "arabic": 1
     },
-    "last_date": "2026-12-27"
+    "last_date": "2026-12-28"
   },
   "meta_refresh_check": "2026-12-28",
   "essays": {
