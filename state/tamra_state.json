@@ -225,7 +225,37 @@
   ],
   "drafts": [],
   "pending": [],
-  "queue": [],
+  "queue": [
+    {
+      "id": "20261229_030009_e605",
+      "kind": "lesson",
+      "day": null,
+      "texts": {
+        "hook": "Загадка про птиц и зверей",
+        "title": "Математическая задачка про кур и кроликов для детей",
+        "caption": "Разбираем интересную задачу на умножение и сложение вместе с учительницей Хадижей из Tamra. Полезно для школьников 2-4 классов.\n\nВедёт Хадижа, учительница Tamra School.\nПодпишитесь на канал: каждый день новый урок.\n\n👉 Неделя бесплатно в боте школы:\nhttps://t.me/Tolibatulgilm_bot",
+        "hashtags": [
+          "#задача",
+          "#математика",
+          "#дети",
+          "#Tamra",
+          "#tamraschool",
+          "#задачка",
+          "#онлайншкола"
+        ],
+        "subtitles": []
+      },
+      "video_file_id": "BAACAgIAAxkDAAIBEGszIoH7f51XzhmGvOrtLwcjFOR5AAKYrgAC-YuYSSqhGBUrHwjsPQQ",
+      "media": [],
+      "notes": [],
+      "lesson": {
+        "rubric": "puzzle",
+        "subject": "math",
+        "topic": "Сколько ног у кур и кроликов во дворе"
+      },
+      "slot": "2026-12-29"
+    }
+  ],
   "publish_hour": 19,
   "last_publish_date": "2026-12-28",
   "last_fail_notice": "2026-10-19",
@@ -237,16 +267,16 @@
   },
   "lessons": {
     "cursor": {
-      "n": 13,
+      "n": 14,
       "minute": 7,
       "math": 2,
-      "puzzle": 3,
+      "puzzle": 4,
       "russian": 2,
       "parents": 3,
       "english": 2,
       "arabic": 1
     },
-    "last_date": "2026-12-28"
+    "last_date": "2026-12-29"
   },
   "meta_refresh_check": "2026-12-29",
   "essays": {
