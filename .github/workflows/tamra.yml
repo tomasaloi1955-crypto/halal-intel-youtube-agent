@@ -64,9 +64,13 @@ jobs:
           TAMRA_LESSON_DAYS: "0,1,2,3,4,5,6"
           TAMRA_LESSON_HOUR: "8"
           TAMRA_LESSON_AUTO: "on"
-          # «Минусы обычной школы» (tamra/essay.py): по субботам в 8:00 превью, в 19:00 выход вместо урока
+          # «Минусы обычной школы» (tamra/essay.py): по средам и субботам в 8:00 превью, в 19:00 выход вместо урока
           TAMRA_ESSAYS: "on"
-          TAMRA_ESSAY_DAY: "5"
+          TAMRA_ESSAY_DAY: "2,5"
+          # ротация рекламы (tamra/bot.py: maybe_post_ad): по вторникам и пятницам в 13:00, отдельно от урока
+          TAMRA_ADS: "on"
+          TAMRA_AD_DAYS: "1,4"
+          TAMRA_AD_HOUR: "13"
           TAMRA_ESSAY_START: "2027-01-02"
           # отдельный ключ Gemini для обложек («Nano Banana»); нет — берётся GEMINI_API_KEY
           TAMRA_GEMINI_API_KEY: ${{ secrets.TAMRA_GEMINI_API_KEY }}

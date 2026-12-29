@@ -75,6 +75,7 @@ HELP = (
     "• канал — подключить Telegram-канал (ролики будут выходить и туда)\n"
     "• реклама — прислать готовый рекламный ролик: он уйдёт на все площадки после «✅ В очередь»\n"
     "• upload — прислать свой ролик: сразу уйдёт на все площадки, без очереди\n"
+    "• ротация — какая реклама выходит по вторникам и пятницам\n"
     "• инста, тредс, тикток — подключить Instagram, Threads, TikTok\n"
     "• площадки — что подключено\n"
     "• сейчас — опубликовать следующий ролик из очереди немедленно\n"
@@ -121,6 +122,7 @@ def load_state():
     st.setdefault("last_fail_notice", None)
     st.setdefault("tg_channel", None)   # {"id", "username", "title"} — куда ещё публикуем
     st.setdefault("lessons", {"cursor": {}, "last_date": None})  # авто-уроки (lessons.py)
+    st.setdefault("ads", {"bank": [], "last_date": None})  # ротация рекламы (maybe_post_ad)
     st.setdefault("essays", {"n": 0, "last_date": None})  # рубрика «Минусы обычной школы» (essay.py)
     used_days = [d["day"] for d in st["drafts"] + st["queue"] if d.get("day")]
     st["day"] = max([st["day"]] + [x + 1 for x in used_days])  # номер следующего ролика
@@ -861,8 +863,8 @@ def handle_message(st, msg):
 # ── реклама и площадки ─────────────────────────────────────────────────────
 #
 # «реклама» + готовый ролик (или ролик с подписью «реклама …») → черновик без монтажа.
-# Превью с кнопками; после «✅ В очередь» ролик выходит в общий слот на все подключённые
-# площадки: YouTube, Instagram, Threads, TikTok, Telegram-канал.
+# Превью с кнопками: «🚀 Сейчас» — сразу на все площадки; «🔄 В ротацию» — выходит по кругу
+# в дни рекламы (maybe_post_ad). Площадки: YouTube, Instagram, Threads, TikTok, Telegram-канал.
 
 AD_DEFAULT = {
     "hook": "Ребёнок плачет над домашкой? Это не лень",
@@ -880,15 +882,15 @@ AD_HOWTO = (
     "Пришли готовый рекламный ролик (видео до 20 МБ). Подпись к нему — текст поста: "
     "первая строка станет заголовком, остальное — подписью. Без подписи возьму текст рекламы "
     "«Ребёнок плачет над домашкой?».\n\n"
-    "После превью нажми «✅ В очередь» — ролик выйдет в ближайший слот на всех подключённых "
-    "площадках. Что подключено — «площадки»."
+    "Под превью: «🚀 Сейчас» — выложить сразу на все площадки; «🔄 В ротацию» — ролик будет "
+    "выходить по кругу в дни рекламы (вт и пт в 13:00). Список — «ротация»."
 )
 
 
 def _ad_buttons(draft_id):
     return {"inline_keyboard": [[
         {"text": "🚀 Сейчас", "callback_data": f"now:{draft_id}"},
-        {"text": "✅ В очередь", "callback_data": f"q:{draft_id}"},
+        {"text": "🔄 В ротацию", "callback_data": f"rot:{draft_id}"},
         {"text": "❌ Удалить", "callback_data": f"del:{draft_id}"},
     ]]}
 
@@ -956,6 +958,72 @@ def publish_now(st, chat, d):
         "hook": d["texts"]["hook"], "results": results, "now": True}])[-90:]
     shutil.rmtree(os.path.join(WORK, d["id"]), ignore_errors=True)
     return True
+
+
+# ── ротация рекламы ──────────────────────────────────────────────────────
+# В дни рекламы (TAMRA_AD_DAYS, по умолчанию вт и пт) в TAMRA_AD_HOUR (13:00) бот сам выкладывает
+# рекламный ролик на все площадки — отдельно от урока в 19:00. Ролики берутся по кругу:
+# сначала тот, что выходил давно. В ротации — ролики из tamra/assets/ads/ и всё, что одобрено
+# кнопкой «🔄 В ротацию» под превью рекламы. «ротация» — список, «ротация убрать 2» — убрать.
+
+ADS_DIR = os.path.join(os.path.dirname(__file__), "assets", "ads")
+
+
+def _ad_bank(st):
+    bank = st["ads"]["bank"]
+    known = {a.get("path") for a in bank} | set(st["ads"].get("removed", []))
+    if os.path.isdir(ADS_DIR):
+        for name in sorted(os.listdir(ADS_DIR)):
+            rel = os.path.join("tamra", "assets", "ads", name)
+            if name.endswith(".mp4") and rel not in known:
+                bank.append({"id": "file_" + os.path.splitext(name)[0], "path": rel,
+                             "texts": json.loads(json.dumps(AD_DEFAULT)), "last_used": None})
+    return bank
+
+
+def add_to_rotation(st, chat, d):
+    st["drafts"] = [x for x in st["drafts"] if x["id"] != d["id"]]
+    _ad_bank(st).append({"id": d["id"], "file_id": d["video_file_id"], "texts": d["texts"],
+                         "last_used": None})
+    send(chat, f"🔄 «{d['texts']['hook']}» в ротации рекламы.\n\n" + rotation_text(st))
+
+
+def rotation_text(st):
+    bank = _ad_bank(st)
+    days = ["пн", "вт", "ср", "чт", "пт", "сб", "вс"]
+    when = ", ".join(days[int(x)] for x in os.getenv("TAMRA_AD_DAYS", "1,4").split(",") if x.strip())
+    if not bank:
+        return "Ротация рекламы пуста. Пришли «реклама» и ролик, потом нажми «🔄 В ротацию»."
+    lines = [f"{i}. {a['texts']['hook']}" + (f" (выходил {a['last_used']})" if a.get("last_used") else "")
+             for i, a in enumerate(bank, 1)]
+    return (f"🔄 Реклама выходит: {when} в {os.getenv('TAMRA_AD_HOUR', '13')}:00, по кругу.\n"
+            + "\n".join(lines) + "\n\nУбрать: «ротация убрать 2».")
+
+
+def maybe_post_ad(st):
+    if os.getenv("TAMRA_ADS", "off").lower() not in ("on", "1", "true", "yes"):
+        return
+    chat = os.getenv("TAMRA_TG_CHAT_ID", "").strip() or st.get("owner")
+    now = datetime.now(_tz())
+    days = {int(x) for x in os.getenv("TAMRA_AD_DAYS", "1,4").split(",") if x.strip()}
+    today = now.date().isoformat()
+    if (not chat or now.weekday() not in days or now.hour < int(os.getenv("TAMRA_AD_HOUR", "13"))
+            or st["ads"].get("last_date") == today or today < os.getenv("TAMRA_AD_START", "")):
+        return
+    bank = _ad_bank(st)
+    if not bank:
+        return
+    st["ads"]["last_date"] = today  # одна попытка в день, даже если площадки не примут
+    ad = min(bank, key=lambda a: a.get("last_used") or "")
+    ad["last_used"] = today
+    save_state(st)
+    d = {"id": "ad_" + datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S"), "kind": "ad", "day": None,
+         "texts": ad["texts"], "video_file_id": ad.get("file_id")}
+    if ad.get("path"):
+        out = os.path.join(WORK, d["id"], "ad.mp4")
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        shutil.copy(ad["path"], out)
+    publish_now(st, chat, d)
 
 
 def post_now(st, chat, file_id, ext, body):
@@ -1045,6 +1113,21 @@ THREADS_HOWTO = (
 
 def handle_social_command(st, chat, msg, text, low):
     """Команды «реклама», «площадки», «инста», «тредс», «тикток». True — команда обработана."""
+    if low in ("ротация", "реклама список", "/ads"):
+        send(chat, rotation_text(st))
+        return True
+    if low.startswith("ротация убрать"):
+        bank = _ad_bank(st)
+        try:
+            a = bank[int(low.split()[-1]) - 1]
+        except (ValueError, IndexError):
+            send(chat, "Напиши так: ротация убрать 2")
+            return True
+        bank.remove(a)
+        if a.get("path"):
+            st["ads"].setdefault("removed", []).append(a["path"])
+        send(chat, f"Убрала «{a['texts']['hook']}» из ротации.\n\n" + rotation_text(st))
+        return True
     if low in POST_WORDS:
         st["await_post"] = True
         st.pop("await_ad", None)
@@ -1137,6 +1220,8 @@ def handle_callback(st, cq):
         return
     if action == "q":
         enqueue(st, chat, d)
+    elif action == "rot":
+        add_to_rotation(st, chat, d)
     elif action == "now":
         st["drafts"] = [x for x in st["drafts"] if x["id"] != d["id"]]  # второй раз не выложится
         save_state(st)
@@ -1270,7 +1355,8 @@ def _essay_today(now):
     if not _essay_on():
         return False
     start = os.getenv("TAMRA_ESSAY_START", "")
-    return now.weekday() == int(os.getenv("TAMRA_ESSAY_DAY", "5")) and now.date().isoformat() >= start
+    days = {int(x) for x in os.getenv("TAMRA_ESSAY_DAY", "5").split(",") if x.strip()}
+    return now.weekday() in days and now.date().isoformat() >= start
 
 
 def _essay_buttons(draft_id):
@@ -1384,6 +1470,8 @@ def poll_once():
     maybe_make_essay(st)
     maybe_make_lesson(st)
     save_state(st)
+    maybe_post_ad(st)
+    save_state(st)
     publish_due(st)
     save_state(st)
 
@@ -1399,6 +1487,7 @@ def poll_loop():
             maybe_autobuild(st)
             maybe_make_essay(st)
             maybe_make_lesson(st)
+            maybe_post_ad(st)
             publish_due(st)
             save_state(st)
         except Exception as e:
