@@ -230,6 +230,9 @@ def telegram_channel(video_path, caption, channel, button_url=""):
 def _threads_text(texts, caption):
     from tamra import socials
     text = socials.threads_text(texts, caption)
+    link = bot_url("th")
+    if link and school_bot().lower() not in text.lower():  # ссылки в Threads кликабельны
+        text = text[:500 - len(link) - 2 - (len(AI_NOTE) + 2 if ai_label() else 0)].rstrip() + "\n" + link
     if ai_label():  # в Threads нет поля-метки: строка в тексте, как в Instagram
         text = text[:500 - len(AI_NOTE) - 2].rstrip() + "\n" + AI_NOTE
     return text

@@ -74,6 +74,7 @@ HELP = (
     "• ютуб — подключить YouTube-канал с телефона\n"
     "• канал — подключить Telegram-канал (ролики будут выходить и туда)\n"
     "• реклама — прислать готовый рекламный ролик: он уйдёт на все площадки после «✅ В очередь»\n"
+    "• выложи — прислать свой ролик: сразу уйдёт на все площадки, без очереди\n"
     "• инста, тредс, тикток — подключить Instagram, Threads, TikTok\n"
     "• площадки — что подключено\n"
     "• сейчас — опубликовать следующий ролик из очереди немедленно\n"
@@ -618,6 +619,13 @@ def handle_message(st, msg):
                        "Пришли его сжатым (при отправке выбери качество 480p/720p) или обрежь покороче. "
                        "Или напиши «готово» — соберу на стоковых кадрах.")
             return
+        if kind == "video" and (st.get("await_post") or low.startswith(POST_WORDS)):
+            st.pop("await_post", None)
+            st.pop("await_ad", None)
+            word = next((w for w in POST_WORDS if low.startswith(w)), "")
+            body = text[len(word):].lstrip(" :—-\n") if word else text
+            post_now(st, chat, fid, ext, body)
+            return
         if kind == "video" and (st.get("await_ad") or low.startswith("реклама")):
             st.pop("await_ad", None)
             body = text[len("реклама"):].lstrip(" :—-\n") if low.startswith("реклама") else text
@@ -879,6 +887,7 @@ AD_HOWTO = (
 
 def _ad_buttons(draft_id):
     return {"inline_keyboard": [[
+        {"text": "🚀 Сейчас", "callback_data": f"now:{draft_id}"},
         {"text": "✅ В очередь", "callback_data": f"q:{draft_id}"},
         {"text": "❌ Удалить", "callback_data": f"del:{draft_id}"},
     ]]}
@@ -896,6 +905,75 @@ def _ad_texts(body):
         if tags:
             t["hashtags"] = tags[:15]
     return t
+
+
+# «выложи» + свой ролик (или ролик с подписью «выложи …») → сразу на все подключённые площадки,
+# без превью и без очереди: ежедневный слот уроков не занимает. Ссылку на бота школы
+# добавляет publish.py (YouTube, TikTok, Telegram, Threads).
+POST_WORDS = ("выложи", "выложить", "сразу", "/post")
+
+OWN_DEFAULT = {
+    "hook": "Tamra School",
+    "title": "Онлайн-школа Tamra | Tamra School",
+    "caption": ("Онлайн-школа Tamra: учителя Хадижа, Марьям и другие объясняют спокойно, "
+                "столько раз, сколько нужно.\nС дошкольного возраста до 11 класса."),
+    "hashtags": ["#tamraschool", "#tamra", "#онлайншкола", "#учеба", "#мамы"],
+    "subtitles": [],
+}
+
+POST_HOWTO = (
+    "Пришли свой ролик (видео до 20 МБ) — выложу его сразу на все подключённые площадки, "
+    "без очереди. Подпись к видео станет текстом поста: первая строка — заголовок YouTube, "
+    "остальное — подпись. Ссылку на бота школы добавлю сама.\n\n"
+    "Можно и одним сообщением: видео с подписью «выложи …». Что подключено — «площадки»."
+)
+
+
+def _own_texts(body):
+    if not (body or "").strip():
+        return json.loads(json.dumps(OWN_DEFAULT))
+    t = _ad_texts(body)
+    if "#" not in body:  # свои хэштеги не прислала — общие школьные, без «домашки» из рекламы
+        t["hashtags"] = list(OWN_DEFAULT["hashtags"])
+    return t
+
+
+def publish_now(st, chat, d):
+    """Сразу публикует готовый ролик (реклама или свой) на все площадки, мимо очереди."""
+    from tamra.publish import publish_all
+    send(chat, f"🚀 Выкладываю «{d['texts']['hook']}» на все площадки, это 2–5 минут…")
+    try:
+        video, _ = render(d)
+        results = publish_all(video, d["texts"], writer.full_caption(d["texts"]),
+                              yt_token=yt_auth.token_json(st), thumb=None,
+                              tg_channel=st.get("tg_channel"), st=st)
+    except Exception as e:
+        send(chat, f"🔴 Не получилось выложить: {str(e)[:300]}")
+        return False
+    send(chat, f"🚀 Вышел «{d['texts']['hook']}»:\n" + "\n".join(f"{k}: {v}" for k, v in results.items()))
+    st["history"] = (st["history"] + [{
+        "day": None, "date": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
+        "hook": d["texts"]["hook"], "results": results, "now": True}])[-90:]
+    shutil.rmtree(os.path.join(WORK, d["id"]), ignore_errors=True)
+    return True
+
+
+def post_now(st, chat, file_id, ext, body):
+    draft_id = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S_") + uuid.uuid4().hex[:4]
+    workdir = os.path.join(WORK, draft_id)
+    try:
+        src = download(file_id, os.path.join(workdir, f"src.{ext}"))
+        out = os.path.join(workdir, "ad.mp4")
+        if ext != "mp4":
+            subprocess.run(["ffmpeg", "-y", "-loglevel", "error", "-i", src, "-c:v", "libx264",
+                            "-c:a", "aac", "-movflags", "+faststart", out], check=True)
+        else:
+            shutil.copy(src, out)
+    except Exception as e:
+        send(chat, f"🔴 Не получилось взять ролик: {str(e)[:300]}")
+        return
+    publish_now(st, chat, {"id": draft_id, "kind": "ad", "day": None, "texts": _own_texts(body),
+                           "video_file_id": file_id})
 
 
 def make_ad_draft(st, chat, file_id, ext, body):
@@ -967,6 +1045,11 @@ THREADS_HOWTO = (
 
 def handle_social_command(st, chat, msg, text, low):
     """Команды «реклама», «площадки», «инста», «тредс», «тикток». True — команда обработана."""
+    if low in POST_WORDS:
+        st["await_post"] = True
+        st.pop("await_ad", None)
+        send(chat, POST_HOWTO)
+        return True
     if low in ("реклама", "/ad", "реклама новая"):
         st["await_ad"] = True
         send(chat, AD_HOWTO)
@@ -1054,6 +1137,11 @@ def handle_callback(st, cq):
         return
     if action == "q":
         enqueue(st, chat, d)
+    elif action == "now":
+        st["drafts"] = [x for x in st["drafts"] if x["id"] != d["id"]]  # второй раз не выложится
+        save_state(st)
+        if not publish_now(st, chat, d):
+            st["drafts"].append(d)
     elif action == "del":
         _drop_draft(st, d)
         send(chat, f"Черновик «{label(d)}» удалён.")
