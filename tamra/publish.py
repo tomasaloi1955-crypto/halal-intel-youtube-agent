@@ -79,8 +79,8 @@ def _with_ai_note(caption, limit):
     return caption[:limit - len(AI_NOTE) - 3].rstrip() + "\n\n" + AI_NOTE
 
 
-# Бот школы, куда ведут ролики (неделя бесплатно). Ссылка — в описании YouTube и в подписи
-# и кнопке под роликом в Telegram-канале. Метка ?start=ad_shorts_yt / _tg попадает в воронку
+# Бот школы, куда ведут ролики (неделя бесплатно). Ссылка — в описании YouTube, внизу подписи
+# TikTok и в подписи и кнопке под роликом в Telegram-канале. Метка ?start=ad_shorts_yt / _tt / _tg попадает в воронку
 # рекламы на сайте (кабинет /staff), видно, откуда пришла семья. Выключить: TAMRA_BOT_LINK=off.
 BOT_LINE = "👉 Неделя бесплатно в боте школы:"
 
@@ -275,7 +275,7 @@ def publish_all(video_path, texts, caption, yt_token=None, thumb=None, tg_channe
          lambda r: f"https://youtube.com/shorts/{r}"),
         ("Threads", threads,
          lambda r: (f"выйдет через пару минут (@{r[7:]})" if str(r).startswith("buffer:") else "опубликовано")),
-        ("TikTok", lambda: tiktok(video_path, caption),
+        ("TikTok", lambda: tiktok(video_path, _with_bot(caption, "tt", 2200)),  # ссылка на бота внизу
          lambda r: (f"выйдет через пару минут (@{r[7:]})" if str(r).startswith("buffer:")
                     else "опубликовано" if _env("TAMRA_TIKTOK_DIRECT_POST").lower() in ("1", "true", "yes")
                     else "в черновиках — открой TikTok и нажми «Опубликовать»")),
