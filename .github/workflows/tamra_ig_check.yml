@@ -1,0 +1,32 @@
+# Временная проверка без публикации: какие каналы Buffer бот школы возьмёт.
+name: tamra_ig_check
+on:
+  push:
+    branches: [tamra-ig-check]
+jobs:
+  check:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: pip install requests
+      - run: |
+          python - <<'PY'
+          import os
+          from tamra import publish
+          before = os.environ.get("BUFFER_API_KEY")
+          for s in ("instagram", "tiktok", "threads"):
+              org_id, ch, key = publish._buffer_target(s)
+              where = "Buffer автоматизации" if key else "Buffer школы"
+              print(f"бот возьмёт для {s}:", (ch.get("service"), ch.get("name"), where) if ch else None)
+          print("ключ школы вернулся на место:", os.environ.get("BUFFER_API_KEY") == before)
+          PY
+        env:
+          BUFFER_API_KEY: ${{ secrets.TAMRA_BUFFER_API_KEY || secrets.BUFFER_API_KEY }}
+          TAMRA_OWN_BUFFER: ${{ secrets.TAMRA_BUFFER_API_KEY != '' }}
+          HALAL_BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
+          TAMRA_BUFFER_INSTAGRAM: ${{ secrets.TAMRA_BUFFER_INSTAGRAM }}
+          TAMRA_BUFFER_TIKTOK: ${{ secrets.TAMRA_BUFFER_TIKTOK }}
+          BUFFER_TIKTOK_CHANNEL: ${{ secrets.BUFFER_TIKTOK_CHANNEL }}
