@@ -856,9 +856,9 @@ def an_honeycomb(im, t, dur, a):
 def an_triangle(im, t, dur, a):
     """Углы палатки-треугольника складываются в прямую линию: 180°."""
     d = ImageDraw.Draw(im)
-    A, B, C = (220, 1250), (860, 1250), (520, 680)
+    A, B, C = (200, 1060), (880, 1060), (540, 500)
     d.polygon((A, B, C), fill=TENT_A)
-    d.polygon((C, (470, 1250), (570, 1250)), fill=(90, 40, 30))
+    d.polygon((C, (490, 1060), (590, 1060)), fill=(90, 40, 30))
     cols = [(15, 110, 86), (70, 140, 230), GOLD]
     for (x, y), c, st in ((A, cols[0], -62), (B, cols[1], 180), (C, cols[2], 62)):
         pass
@@ -867,7 +867,8 @@ def an_triangle(im, t, dur, a):
     d.pieslice((C[0] - 90, C[1] - 90, C[0] + 90, C[1] + 90), 62, 118, fill=cols[2])
     if t > 1.2:
         p = ease((t - 1.2) / .8)
-        cx, cy = W / 2, 1480
+        cx, cy = W / 2, 1330
+        _panel(im, (cx - 260, cy - 150, cx + 260, cy + 120))
         d.pieslice((cx - 110, cy - 110, cx + 110, cy + 110), 180, 180 + 62 * p, fill=cols[0])
         d.pieslice((cx - 110, cy - 110, cx + 110, cy + 110), 242, 242 + 56 * p, fill=cols[2])
         d.pieslice((cx - 110, cy - 110, cx + 110, cy + 110), 298, 298 + 62 * p, fill=cols[1])
