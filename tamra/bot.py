@@ -123,7 +123,8 @@ def load_state():
     st.setdefault("tg_channel", None)   # {"id", "username", "title"} — куда ещё публикуем
     st.setdefault("lessons", {"cursor": {}, "last_date": None})  # авто-уроки (lessons.py)
     st.setdefault("ads", {"bank": [], "last_date": None})  # ротация рекламы (maybe_post_ad)
-    st.setdefault("essays", {"n": 0, "last_date": None})  # рубрика «Минусы обычной школы» (essay.py)
+    st.setdefault("essays", {"n": 0, "last_date": None})
+    st.setdefault("alphabet", {"next": 1, "last_date": None, "last_try": None})  # серия букв  # рубрика «Минусы обычной школы» (essay.py)
     used_days = [d["day"] for d in st["drafts"] + st["queue"] if d.get("day")]
     st["day"] = max([st["day"]] + [x + 1 for x in used_days])  # номер следующего ролика
     return st
@@ -1026,6 +1027,63 @@ def maybe_post_ad(st):
     publish_now(st, chat, d)
 
 
+
+# ── серия «Арабский алфавит» (tamra/alphabet.py) ─────────────────────────
+# 28 роликов по буквам. Собирает их заранее workflow tamra_alphabet_build.yml и кладёт в релиз
+# GitHub «tamra-alphabet» (alphabet_NN.mp4 + alphabet_NN.mp4.texts.json). Бот в дни букв
+# (TAMRA_ALPHABET_DAYS, пн/ср/сб) в TAMRA_ALPHABET_HOUR (13:00) берёт следующую букву по порядку
+# и выкладывает на все площадки. После 28-й серия закончена.
+
+def _alphabet_url(name):
+    repo = os.getenv("GITHUB_REPOSITORY") or "tomasaloi1955-crypto/halal-intel-youtube-agent"
+    tag = os.getenv("TAMRA_ALPHABET_RELEASE", "tamra-alphabet")
+    return f"https://github.com/{repo}/releases/download/{tag}/{name}"
+
+
+def maybe_post_letter(st):
+    if os.getenv("TAMRA_ALPHABET", "off").lower() not in ("on", "1", "true", "yes"):
+        return
+    chat = os.getenv("TAMRA_TG_CHAT_ID", "").strip() or st.get("owner")
+    a = st.setdefault("alphabet", {"next": 1, "last_date": None, "last_try": None})
+    now = datetime.now(_tz())
+    days = {int(x) for x in os.getenv("TAMRA_ALPHABET_DAYS", "0,2,5").split(",") if x.strip()}
+    today = now.date().isoformat()
+    if (not chat or a["next"] > 28 or now.weekday() not in days
+            or now.hour < int(os.getenv("TAMRA_ALPHABET_HOUR", "13"))
+            or a.get("last_date") == today or today < os.getenv("TAMRA_ALPHABET_START", "")):
+        return
+    hour_key = now.strftime("%Y-%m-%dT%H")
+    if a.get("last_try") == hour_key:  # ролика ещё нет в релизе — пробуем раз в час
+        return
+    a["last_try"] = hour_key
+    n = a["next"]
+    d = {"id": f"alphabet_{n:02d}_{now.strftime('%Y%m%d')}", "kind": "ad", "day": None}
+    out = os.path.join(WORK, d["id"], "ad.mp4")
+    try:
+        os.makedirs(os.path.dirname(out), exist_ok=True)
+        r = requests.get(_alphabet_url(f"alphabet_{n:02d}.mp4.texts.json"), timeout=60)
+        r.raise_for_status()
+        d["texts"] = r.json()["tamra"]
+        r = requests.get(_alphabet_url(f"alphabet_{n:02d}.mp4"), timeout=300)
+        r.raise_for_status()
+        with open(out, "wb") as f:
+            f.write(r.content)
+    except Exception as e:
+        print(f"[TAMRA] буква {n}: ролика нет ({e})")
+        if a.get("missing_notice") != today:
+            a["missing_notice"] = today
+            send(chat, f"🔴 Ролик буквы {n} из 28 ещё не собран — попробую ещё раз через час.")
+        return
+    a["last_date"] = today
+    save_state(st)
+    if publish_now(st, chat, d):
+        a["next"] = n + 1
+        a.setdefault("posted", []).append({"n": n, "date": today})
+        save_state(st)
+        if n == 28:
+            send(chat, "🎉 Серия «Арабский алфавит» закончена: вышли все 28 букв.")
+
+
 def post_now(st, chat, file_id, ext, body):
     draft_id = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S_") + uuid.uuid4().hex[:4]
     workdir = os.path.join(WORK, draft_id)
@@ -1472,6 +1530,8 @@ def poll_once():
     save_state(st)
     maybe_post_ad(st)
     save_state(st)
+    maybe_post_letter(st)
+    save_state(st)
     publish_due(st)
     save_state(st)
 
@@ -1488,6 +1548,7 @@ def poll_loop():
             maybe_make_essay(st)
             maybe_make_lesson(st)
             maybe_post_ad(st)
+            maybe_post_letter(st)
             publish_due(st)
             save_state(st)
         except Exception as e:
