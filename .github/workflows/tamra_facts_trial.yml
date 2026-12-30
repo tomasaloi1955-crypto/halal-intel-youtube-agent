@@ -36,7 +36,7 @@ jobs:
           ls -la out
       - name: В ветку tamra-facts-out
         run: |
-          mkdir -p /tmp/pub && cp out/*.mp4 /tmp/pub/ && cd /tmp/pub
-          git init -q -b tamra-facts-out && git add *.mp4
+          mkdir -p /tmp/pub && cp out/*.mp4 out/*.wav /tmp/pub/ && cd /tmp/pub
+          git init -q -b tamra-facts-out && git add *.mp4 *.wav
           git -c user.name=tamra-bot -c user.email=tamra-bot@users.noreply.github.com commit -q -m "пробные ролики фактов"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" tamra-facts-out

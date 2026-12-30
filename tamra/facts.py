@@ -555,25 +555,50 @@ def _split_by_pauses(wav_path, n, weights):
     starts = [float(x) for x in re.findall(r"silence_start: ([\d.]+)", out)]
     ends = re.findall(r"silence_end: ([\d.]+) \| silence_duration: ([\d.]+)", out)
     gaps = [(float(d_), (starts[i] + float(e)) / 2) for i, (e, d_) in enumerate(ends) if i < len(starts)]
-    gaps = [g for g in gaps if 0.3 < g[1] < total / SR - 0.3]
-    cuts = None
-    if len(gaps) >= n - 1:
-        best = sorted(sorted(gaps, reverse=True)[:n - 1], key=lambda g: g[1])
-        cand = [g[1] for g in best]
-        # проверка: доли длительностей похожи на доли текста (иначе паузы внутри фраз)
-        bounds = [0] + cand + [total / SR]
-        lens = [bounds[i + 1] - bounds[i] for i in range(n)]
-        exp = [w / sum(weights) * total / SR for w in weights]
-        if all(abs(l - e) < max(1.6, e * .6) for l, e in zip(lens, exp)):
-            cuts = cand
+    secs = total / SR
+    gaps = [g for g in gaps if 0.3 < g[1] < secs - 0.3]
+    exp, acc = [], 0
+    for w_ in weights[:-1]:
+        acc += w_
+        exp.append(acc / sum(weights) * secs)
+    cuts = _align(gaps, exp)
     if cuts is None:
-        acc, cuts = 0, []
-        for w_ in weights[:-1]:
-            acc += w_
-            cuts.append(acc / sum(weights) * total / SR)
-        print("[FACTS] паузы не совпали с фразами — делю по длине текста")
+        cuts = exp
+        print("[FACTS] пауз меньше, чем фраз — делю по длине текста")
     bounds = [0] + [int(c * SR) for c in cuts] + [total]
     return [pcm[bounds[i]:bounds[i + 1]] for i in range(n)]
+
+
+def _align(gaps, exp):
+    """Выбирает для каждой границы фраз свою паузу: по порядку, ближе к ожидаемому месту,
+    длинные паузы предпочтительнее (динамика по кандидатам)."""
+    k, n = len(exp), len(gaps)
+    if n < k:
+        return None
+    INF = float("inf")
+    def cost(i, j):
+        dur, pos = gaps[j]
+        return (pos - exp[i]) ** 2 - 2.0 * min(dur, 1.0)
+    best = [[INF] * n for _ in range(k)]
+    prev = [[-1] * n for _ in range(k)]
+    for j in range(n):
+        best[0][j] = cost(0, j)
+    for i in range(1, k):
+        run, arg = INF, -1
+        for j in range(n):
+            if j - 1 >= 0 and best[i - 1][j - 1] < run:
+                run, arg = best[i - 1][j - 1], j - 1
+            if run < INF:
+                best[i][j] = run + cost(i, j)
+                prev[i][j] = arg
+    j = min(range(n), key=lambda x: best[k - 1][x])
+    if best[k - 1][j] == INF:
+        return None
+    out = []
+    for i in range(k - 1, -1, -1):
+        out.append(gaps[j][1])
+        j = prev[i][j]
+    return out[::-1]
 
 
 def voice_all(fact, workdir):
@@ -589,6 +614,9 @@ def voice_all(fact, workdir):
     else:
         text = "\n\n".join(lessons._speakable(s) for s in says)
         lessons._pcm(lessons.tts(text, style=FACT_STYLE), path)
+    keep = fact.get("keep_voice")
+    if keep:
+        subprocess.run(["cp", path, keep], check=True)
     return _split_by_pauses(path, len(says), [max(1, len(s)) for s in says])
 
 
@@ -689,4 +717,5 @@ if __name__ == "__main__":
         if args.voice_dir:
             fact["voice_wav"] = os.path.join(args.voice_dir, f"{fid}.wav")
         out = os.path.join(args.out, f"{fid}.mp4")
-        print(build(fact, os.path.join(args.out, fid), out))
+        fact["keep_voice"] = os.path.join(args.out, f"{fid}.wav")
+        print(build(fact, os.path.join(args.out, fid), out), "голос:", lessons.last_tts_key or "из файла")
