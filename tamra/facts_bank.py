@@ -558,6 +558,13 @@ F("palindrome", "finik", "math", "А ты знал? Числа-перевёрт�
 FACTS[:] = [dict(f) for f in FACTS]
 # по очереди: физика/природа, математика, физика… (в один день — разные предметы)
 _phys = [f["id"] for f in FACTS if f["rubric"] != "math"]
-_math = [f["id"] for f in FACTS if f["rubric"] == "math"]
+_m_other = [f["id"] for f in FACTS if f["rubric"] == "math" and f["style"] != "finik"]
+_m_finik = [f["id"] for f in FACTS if f["rubric"] == "math" and f["style"] == "finik"]
+_math = []
+for _i, _x in enumerate(_m_other):  # Финик — иногда: каждый третий математический
+    _math.append(_x)
+    if _i % 2 == 1 and _m_finik:
+        _math.append(_m_finik.pop(0))
+_math += _m_finik
 ORDER = [x for pair in zip(_phys, _math) for x in pair] + _phys[len(_math):] + _math[len(_phys):]
 BY_ID = {f["id"]: f for f in FACTS}
