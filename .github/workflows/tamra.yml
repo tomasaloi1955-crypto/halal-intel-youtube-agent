@@ -99,6 +99,8 @@ jobs:
           # у школы свой аккаунт Buffer (TAMRA_BUFFER_API_KEY); без него — общий ключ Халяль
           BUFFER_API_KEY: ${{ secrets.TAMRA_BUFFER_API_KEY || secrets.BUFFER_API_KEY }}
           TAMRA_OWN_BUFFER: ${{ secrets.TAMRA_BUFFER_API_KEY != '' }}
+          # Instagram школы (finik.academia) подключён в Buffer автоматизации — бот берёт его этим ключом
+          HALAL_BUFFER_API_KEY: ${{ secrets.BUFFER_API_KEY }}
           BUFFER_TIKTOK_CHANNEL: ${{ secrets.BUFFER_TIKTOK_CHANNEL }}
         run: |
           if [ -z "$TAMRA_TG_TOKEN" ]; then echo "TAMRA_TG_TOKEN не задан — пропуск"; exit 0; fi

@@ -150,39 +150,83 @@ def youtube_short(video_path, title, description, tags, token_json=None, thumb=N
     return resp["id"]
 
 
-def _buffer_channel(service):
-    """Канал школы Tamra в Buffer: первый канал площадки, кроме TikTok «Халяль Интеллидженс».
-    Можно закрепить секретом TAMRA_BUFFER_TIKTOK / TAMRA_BUFFER_INSTAGRAM (id канала)."""
+# Instagram школы finik.academia подключён в Buffer автоматизации («Халяль», где TikTok thomasala0):
+# 30 дек владелица решила оставить его там. Остальные каналы школы — в Buffer школы.
+SCHOOL_INSTAGRAM = "6b33c625ff36e1dda22a5dae"
+
+
+class _buffer_key:
+    """На время блока подменяет BUFFER_API_KEY (None — оставить как есть)."""
+    def __init__(self, key):
+        self.key, self.old = key, None
+
+    def __enter__(self):
+        if self.key:
+            self.old = os.environ.get("BUFFER_API_KEY")
+            os.environ["BUFFER_API_KEY"] = self.key
+        return self
+
+    def __exit__(self, *a):
+        if self.key:
+            if self.old is None:
+                os.environ.pop("BUFFER_API_KEY", None)
+            else:
+                os.environ["BUFFER_API_KEY"] = self.old
+
+
+def _find_by_id(wanted):
     import buffer_poster
-    if not buffer_poster.enabled():
-        return None, None
-    wanted = _env(f"TAMRA_BUFFER_{service.upper()}")
+    for org in buffer_poster.organizations():
+        for ch in buffer_poster.channels(org["id"]):
+            if ch["id"] == wanted:
+                return org["id"], ch
+    return None, None
+
+
+def _buffer_target(service):
+    """(organization_id, channel, ключ Buffer или None = основной ключ) для площадки школы."""
+    import buffer_poster
+    wanted = _env(f"TAMRA_BUFFER_{service.upper()}") or (SCHOOL_INSTAGRAM if service == "instagram" else "")
     if wanted:
-        for org in buffer_poster.organizations():
-            for ch in buffer_poster.channels(org["id"]):
-                if ch["id"] == wanted:
-                    return org["id"], ch
-        return None, None
+        # закреплённый канал ищем в Buffer школы, потом в Buffer автоматизации (HALAL_BUFFER_API_KEY)
+        for key in (None, _env("HALAL_BUFFER_API_KEY")):
+            if key is not None and not key:
+                continue
+            with _buffer_key(key):
+                if not buffer_poster.enabled():
+                    continue
+                org_id, ch = _find_by_id(wanted)
+            if ch:
+                return org_id, ch, key
+        return None, None, None
+    if not buffer_poster.enabled():
+        return None, None, None
     own = _env("TAMRA_OWN_BUFFER").lower() == "true"
     if own:  # у школы свой аккаунт Buffer — все его каналы школьные
-        return buffer_poster.find_channel(service)
+        return (*buffer_poster.find_channel(service), None)
     if service in ("instagram", "threads"):
-        # 20 дек владелица отдала Instagram-место в бесплатном Buffer автоматизации
-        # («Халяль»): школа выкладывает через Buffer только в TikTok. Instagram школы —
-        # только по явному id в TAMRA_BUFFER_INSTAGRAM, иначе ролик ушёл бы в чужой Instagram.
-        return None, None
+        # без своего Buffer школы Instagram/Threads — только по явному id, иначе ролик ушёл бы в чужой канал
+        return None, None, None
     halal = _env("BUFFER_TIKTOK_CHANNEL") or buffer_poster.HALAL_TIKTOK
-    return buffer_poster.find_channel(service, exclude=(halal,))
+    return (*buffer_poster.find_channel(service, exclude=(halal,)), None)
+
+
+def _buffer_channel(service):
+    """(organization_id, channel) канала школы Tamra в Buffer или (None, None).
+    Можно закрепить секретом TAMRA_BUFFER_TIKTOK / TAMRA_BUFFER_INSTAGRAM (id канала)."""
+    org_id, ch, _ = _buffer_target(service)
+    return org_id, ch
 
 
 def via_buffer(service, video_path, caption):
     """Открытая публикация через Buffer (у Buffer приложения TikTok и Instagram проверены).
     None — канала школы в Buffer нет."""
     import buffer_poster
-    org_id, ch = _buffer_channel(service)
+    org_id, ch, key = _buffer_target(service)
     if not ch:
         return None
-    buffer_poster.post_video(video_path, caption, org_id, ch, ai_generated=ai_label())
+    with _buffer_key(key):
+        buffer_poster.post_video(video_path, caption, org_id, ch, ai_generated=ai_label())
     return ch.get("name") or "канал"
 
 
