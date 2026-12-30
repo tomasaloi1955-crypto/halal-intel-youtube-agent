@@ -635,8 +635,12 @@ def content(show, title, p=1.0, reveal=99, count=None):
     if t == "title":
         f, lines = fit(title, CW - 100, 3, 120)
         tb = _text_block(lines, f, INK, width=CW - 100)
-        card = _card((CW, tb.height + 220))
+        ar_h = 340 if show.get("arabic") else 0
+        card = _card((CW, tb.height + 220 + ar_h))
         card.alpha_composite(tb, (50, 110))
+        if ar_h:
+            _draw_text(ImageDraw.Draw(card), (CW / 2, 110 + tb.height + 170), show["arabic"],
+                       _arabic_glyph(show["arabic"], 260, CW - 200), GOLD, anchor="mm")
         dd = ImageDraw.Draw(card)
         dd.rounded_rectangle((CW / 2 - 90, 60, CW / 2 + 90, 72), 6, fill=GOLD)
         im.alpha_composite(card, (0, (CH - card.height) // 2))
@@ -769,6 +773,8 @@ def content(show, title, p=1.0, reveal=99, count=None):
             handle = "@" + SCHOOL_BOT
             dd.text((CW / 2, 775), handle, font=fit(handle, CW - 120, 1, 56)[0], fill=GOLD, anchor="mm")
         im.alpha_composite(card, (0, (CH - 820) // 2))
+    elif t in ("picture", "word", "forms", "quiz"):
+        alphabet_content(show, im, count)
     if p < 1.0:  # проявление: лёгкий подъём + прозрачность
         a = ease(p)
         sh = Image.new("RGBA", (CW, CH), (0, 0, 0, 0))
@@ -776,6 +782,123 @@ def content(show, title, p=1.0, reveal=99, count=None):
         alpha = sh.getchannel("A").point(lambda v: int(v * a))
         sh.putalpha(alpha)
         im = sh
+    return im
+
+
+# ── картинки-эмодзи и новые сцены рубрики «Арабский алфавит» (tamra/alphabet.py) ──
+
+FONT_EMOJI = _font_file(["/usr/share/fonts/truetype/noto/NotoColorEmoji.ttf",
+                         "/usr/share/fonts/noto/NotoColorEmoji.ttf",
+                         os.path.join("brand", "fonts", "NotoColorEmoji.ttf")])
+_emoji_cache = {}
+
+
+def emoji_img(ch, size):
+    """Цветная картинка-эмодзи (Noto Color Emoji) нужного размера. Нет шрифта — None."""
+    k = (ch, size)
+    if k in _emoji_cache:
+        return _emoji_cache[k]
+    im = None
+    if FONT_EMOJI:
+        try:
+            f = ImageFont.truetype(FONT_EMOJI, 109)
+            tmp = Image.new("RGBA", (220, 220), (0, 0, 0, 0))
+            ImageDraw.Draw(tmp).text((110, 110), ch, font=f, embedded_color=True, anchor="mm")
+            bb = tmp.getbbox()
+            if bb:
+                tmp = tmp.crop(bb)
+                r = size / max(tmp.size)
+                im = tmp.resize((max(1, int(tmp.width * r)), max(1, int(tmp.height * r))), Image.LANCZOS)
+        except Exception as e:
+            print(f"[LESSON] эмодзи {ch!r} не нарисовалось: {e}")
+    _emoji_cache[k] = im
+    return im
+
+
+def _arabic_glyph(text, size, max_w):
+    fa = font(size, arabic=True)
+    d0 = ImageDraw.Draw(Image.new("RGB", (8, 8)))
+    while d0.textlength(text, font=fa) > max_w and size > 90:
+        size -= 16
+        fa = font(size, arabic=True)
+    return fa
+
+
+def alphabet_content(show, im, count=None):
+    """Сцены picture / word / forms / quiz. Рисует на im (RGBA CW×CH)."""
+    t = show["type"]
+    d0 = ImageDraw.Draw(Image.new("RGB", (8, 8)))
+    if t in ("picture", "word"):
+        hgt = 1000
+        card = _card((CW, hgt), outline=GOLD if t == "picture" else LINE)
+        dd = ImageDraw.Draw(card)
+        if t == "picture":
+            fa = _arabic_glyph(show["arabic"], 280, CW / 2 - 60)
+            _draw_text(dd, (CW * 0.73, 330), show["arabic"], fa, GOLD, anchor="mm")
+            dd.text((CW / 2, 330), "=", font=font(110), fill=MUTED, anchor="mm")
+            em = emoji_img(show.get("emoji", ""), 300)
+            if em:
+                card.alpha_composite(em, (int(CW * 0.27 - em.width / 2), 330 - em.height // 2))
+        else:
+            fa = _arabic_glyph(show["arabic"], 240, CW - 140)
+            _draw_text(dd, (CW / 2, 240), show["arabic"], fa, GOLD, anchor="mm")
+            em = emoji_img(show.get("emoji", ""), 260)
+            if em:
+                card.alpha_composite(em, ((CW - em.width) // 2, 400))
+        y = 760 if t == "picture" else 750
+        if show.get("text"):
+            f, ls = fit(show["text"], CW - 120, 2, 84)
+            tb = _text_block(ls, f, INK, width=CW - 100)
+            card.alpha_composite(tb, (50, y - (tb.height - 20) // 2 - 40 if len(ls) > 1 else y - 50))
+        im.alpha_composite(card, (0, (CH - hgt) // 2))
+    elif t == "forms":
+        cols = show["forms"]  # [(глиф, подпись)] — в порядке чтения: справа налево
+        n = len(cols)
+        gap = 30
+        cw = (CW - gap * (n - 1)) // n
+        hgt = 720
+        top = (CH - hgt) // 2 + 80
+        if show.get("text"):
+            f, ls = fit(show["text"], CW - 40, 1, 64)
+            ImageDraw.Draw(im).text((CW / 2, top - 70), ls[0], font=f, fill=MUTED, anchor="mm")
+        for i, (g, label) in enumerate(cols):
+            x = CW - (i + 1) * cw - i * gap   # первая форма — справа
+            card = _card((cw, hgt - 80), outline=GOLD if i == 0 else LINE)
+            dd = ImageDraw.Draw(card)
+            fa = _arabic_glyph(g, 230, cw - 40)
+            _draw_text(dd, (cw / 2, 270), g, fa, GOLD, anchor="mm")
+            fl = fit(label, cw - 30, 1, 50, min_size=30, weight="Bold")[0]
+            dd.text((cw / 2, hgt - 160), label, font=fl, fill=INK, anchor="mm")
+            im.alpha_composite(card, (x, top))
+    elif t == "quiz":
+        opts, ok, reveal = show["options"], show["correct"], show.get("reveal")
+        f, ls = fit(show["text"], CW - 80, 2, 84)
+        tb = _text_block(ls, f, GREEN if reveal else GOLD, width=CW - 60)
+        im.alpha_composite(tb, (30, 40))
+        n = len(opts)
+        gap = 40
+        tw = (CW - gap * (n - 1)) // n
+        ty = 40 + tb.height + 60
+        for i, g in enumerate(opts):
+            x = CW - (i + 1) * tw - i * gap
+            good = reveal and i == ok
+            dim = reveal and i != ok
+            card = _card((tw, tw + 40), outline=GREEN if good else LINE,
+                         fill=(20, 52, 52) if good else CARD)
+            dd = ImageDraw.Draw(card)
+            fa = _arabic_glyph(g, 220, tw - 40)
+            _draw_text(dd, (tw / 2, (tw + 40) / 2), g, fa, MUTED if dim else GOLD, anchor="mm")
+            if good:
+                card.alpha_composite(_mark("ok", 90), (tw - 105, 15))
+            im.alpha_composite(card, (x, ty))
+        if count is not None and not reveal:
+            k, frac = count
+            r = 110
+            cx, cy = CW // 2, ty + tw + 40 + 200
+            dd = ImageDraw.Draw(im)
+            dd.ellipse((cx - r, cy - r, cx + r, cy + r), fill=CARD, outline=LINE, width=6)
+            dd.arc((cx - r, cy - r, cx + r, cy + r), -90, -90 + 360 * (1 - frac), fill=GOLD, width=12)
+            dd.text((cx, cy), str(k), font=font(120), fill=INK, anchor="mm")
     return im
 
 
@@ -793,7 +916,8 @@ def build(script, workdir, out_path):
     """Сценарий → mp4. Возвращает путь к ролику и длину в секундах."""
     os.makedirs(workdir, exist_ok=True)
     tail = f" Я {script['teacher']}, учительница школы Tamra."
-    intro = {"say": GREETING_SHOW + tail, "speak": GREETING_SAY + tail, "show": {"type": "title"}}
+    intro = {"say": GREETING_SHOW + tail, "speak": GREETING_SAY + tail,
+             "show": {"type": "title", "arabic": script.get("title_arabic")}}
     cta = [{"say": CTA_SAY[0], "show": {"type": "cta"}},
            {"say": CTA_SAY[1], "show": {"type": "cta", "button": True}},
            {"say": CTA_SAY[2], "show": {"type": "cta", "subscribe": True}}]
@@ -815,7 +939,8 @@ def build(script, workdir, out_path):
         segs.append((pcm, t))
         timeline.append({"i": i, "start": t, "end": t + dur, "show": sc["show"], "sub": sc["say"]})
         t += dur + 0.3
-        if sc["show"]["type"] == "question":
+        if sc["show"]["type"] == "question" or (sc["show"]["type"] == "quiz"
+                                                 and not sc["show"].get("reveal")):
             timeline.append({"i": i, "start": t, "end": t + 3.0, "show": sc["show"], "sub": None,
                              "count": True})
             t += 3.2
