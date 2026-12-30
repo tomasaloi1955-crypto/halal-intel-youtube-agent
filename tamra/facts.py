@@ -545,7 +545,7 @@ ANIMS = {k[3:]: v for k, v in globals().items() if k.startswith("an_")}
 
 # ── сборка ─────────────────────────────────────────────────────────────────
 
-def _split_by_pauses(wav_path, n, weights):
+def _split_by_pauses(wav_path, n, weights, weights_words=None):
     """Делит общую озвучку на n фраз: ищет n-1 самых длинных пауз; не вышло — по длине текста."""
     with wave.open(wav_path) as w:
         pcm = array.array("h", w.readframes(w.getnframes()))
@@ -561,12 +561,37 @@ def _split_by_pauses(wav_path, n, weights):
     for w_ in weights[:-1]:
         acc += w_
         exp.append(acc / sum(weights) * secs)
+    ww = _whisper_bounds(wav_path, weights_words)
+    if ww and len(ww) == len(exp):
+        exp = ww
+        print("[FACTS] границы фраз по Whisper")
     cuts = _align(gaps, exp)
     if cuts is None:
         cuts = exp
         print("[FACTS] пауз меньше, чем фраз — делю по длине текста")
     bounds = [0] + [int(c * SR) for c in cuts] + [total]
     return [pcm[bounds[i]:bounds[i + 1]] for i in range(n)]
+
+
+def _whisper_bounds(wav_path, word_counts):
+    """Где по времени кончается каждая фраза (кроме последней) — по таймингам слов Whisper (Groq)."""
+    if not word_counts:
+        return None
+    try:
+        from tamra.writer import groq_words
+        words = groq_words(wav_path)
+    except Exception as e:
+        print(f"[FACTS] Whisper: {e}")
+        return None
+    if not words or len(words) < len(word_counts):
+        return None
+    k = len(words) / sum(word_counts)  # числа Whisper может писать цифрами — подстраиваем
+    out, acc = [], 0
+    for c in word_counts[:-1]:
+        acc += c
+        i = min(len(words) - 2, max(0, round(acc * k) - 1))
+        out.append((words[i]["end"] + words[i + 1]["start"]) / 2)
+    return out
 
 
 def _align(gaps, exp):
@@ -617,7 +642,8 @@ def voice_all(fact, workdir):
     keep = fact.get("keep_voice")
     if keep:
         subprocess.run(["cp", path, keep], check=True)
-    return _split_by_pauses(path, len(says), [max(1, len(s)) for s in says])
+    return _split_by_pauses(path, len(says), [max(1, len(s)) for s in says],
+                            [max(1, len(s.split())) for s in says])
 
 
 FACT_STYLE = (lessons.TTS_STYLE + " This is a fun 'did you know' fact for kids: sound amazed and "

@@ -28,10 +28,17 @@ jobs:
           GEMINI_TTS_API_KEY: ${{ secrets.GEMINI_TTS_API_KEY }}
           TAMRA_GEMINI_API_KEY: ${{ secrets.TAMRA_GEMINI_API_KEY }}
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: |
+          # готовая озвучка из прошлого прогона — без новых запросов голоса
+          mkdir -p voice
           for id in $(cat trial/facts_ids.txt); do
-            python -m tamra.facts --id "$id" --out out || echo "не вышло: $id"
-            sleep 25   # бесплатный ключ: 3 запроса голоса в минуту
+            curl -fsSL -o "voice/$id.wav" "https://raw.githubusercontent.com/${{ github.repository }}/tamra-facts-out/$id.wav" || rm -f "voice/$id.wav"
+          done
+          ls voice
+          for id in $(cat trial/facts_ids.txt); do
+            python -m tamra.facts --id "$id" --out out $( [ -f "voice/$id.wav" ] && echo --voice-dir voice ) || echo "не вышло: $id"
+            [ -f "voice/$id.wav" ] || sleep 25   # бесплатный ключ: 3 запроса голоса в минуту
           done
           ls -la out
       - name: В ветку tamra-facts-out
