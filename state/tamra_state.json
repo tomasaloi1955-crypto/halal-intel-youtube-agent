@@ -268,5 +268,15 @@
   "ads": {
     "bank": [],
     "last_date": null
+  },
+  "alphabet": {
+    "next": 1,
+    "last_date": null,
+    "last_try": null
+  },
+  "facts": {
+    "cursor": 0,
+    "done": {},
+    "pending": []
   }
 }
