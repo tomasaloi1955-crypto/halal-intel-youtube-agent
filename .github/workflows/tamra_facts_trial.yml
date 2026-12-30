@@ -1,0 +1,42 @@
+name: tamra-facts-trial
+
+# Пробные ролики «А ты знал?» (tamra/facts.py). Срабатывает только на push в ветку
+# tamra-facts-trial; готовые mp4 кладёт в ветку tamra-facts-out. Ничего не публикует.
+on:
+  push:
+    branches: [tamra-facts-trial]
+
+permissions:
+  contents: write
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    timeout-minutes: 40
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-python@v5
+        with:
+          python-version: "3.11"
+      - run: sudo apt-get update && sudo apt-get install -y ffmpeg
+      - name: Шрифты
+        run: |
+          curl -fsSL -o brand/fonts/Nunito.ttf "https://github.com/google/fonts/raw/main/ofl/nunito/Nunito%5Bwght%5D.ttf" || true
+      - run: pip install Pillow==10.4.0 requests
+      - name: Ролики
+        env:
+          GEMINI_TTS_API_KEY: ${{ secrets.GEMINI_TTS_API_KEY }}
+          TAMRA_GEMINI_API_KEY: ${{ secrets.TAMRA_GEMINI_API_KEY }}
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+        run: |
+          for id in $(cat trial/facts_ids.txt); do
+            python -m tamra.facts --id "$id" --out out || echo "не вышло: $id"
+            sleep 25   # бесплатный ключ: 3 запроса голоса в минуту
+          done
+          ls -la out
+      - name: В ветку tamra-facts-out
+        run: |
+          mkdir -p /tmp/pub && cp out/*.mp4 /tmp/pub/ && cd /tmp/pub
+          git init -q -b tamra-facts-out && git add *.mp4
+          git -c user.name=tamra-bot -c user.email=tamra-bot@users.noreply.github.com commit -q -m "пробные ролики фактов"
+          git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" tamra-facts-out
