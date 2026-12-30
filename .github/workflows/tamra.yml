@@ -73,6 +73,11 @@ jobs:
           TAMRA_AD_HOUR: "13"
           TAMRA_AD_START: "2026-12-30"   # включено 29 дек после 13:00 — первая реклама в пт 1 янв
           TAMRA_ESSAY_START: "2027-01-02"
+          # «А ты знал?» (tamra/facts.py): 10:00 и 15:00, превью за 2 часа; в пн/ср/сб второй факт без YouTube
+          # (там выходят буквы, общий лимит загрузок). Включает основательница — пока off.
+          TAMRA_FACTS: "off"
+          TAMRA_FACT_SLOTS: "10,15"
+          TAMRA_FACT_START: "2027-01-07"
           # отдельный ключ Gemini для обложек («Nano Banana»); нет — берётся GEMINI_API_KEY
           TAMRA_GEMINI_API_KEY: ${{ secrets.TAMRA_GEMINI_API_KEY }}
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}

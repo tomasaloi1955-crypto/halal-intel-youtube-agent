@@ -512,8 +512,9 @@ def an_boxes(im, t, dur, a):
             fx = bx - 90 + k * 45
             paste_c(im, sprite("date", 38), fx, min(fy, by + 20))
     if t > 1.8:
-        d.text((W / 2, 1290), a.get("caption", f"{total} = {boxes} × {per}"), font=font(96), fill=GOLD,
-               anchor="mm")
+        light = a.get("_style", "finik") != "finik"
+        d.text((W / 2, 1290), a.get("box_caption") or a.get("caption", f"{total} = {boxes} × {per}"), font=font(96),
+               fill=(15, 110, 86) if light else GOLD, anchor="mm", stroke_width=8 if light else 0, stroke_fill=WHITE)
     an_finik(im, t, dur, {"x": 900, "y": 1420, "w": 170})
 
 
@@ -538,6 +539,457 @@ def an_lightning(im, t, dur, a):
 
 def an_text(im, t, dur, a):
     pass
+
+
+
+# ── общие сцены для любых стилей ──────────────────────────────────────────
+
+def _decor(im, t, dur, a):
+    """Маленький «житель» стиля внизу кадра: верблюд, машинка или Финик."""
+    st = a.get("_style", "oasis")
+    if a.get("decor") == "none":
+        return
+    if st == "road":
+        an_cars(im, t, dur, a)
+    elif st == "finik":
+        an_finik(im, t, dur, {"x": 900, "y": 1420, "w": 190})
+    else:
+        paste_c(im, sprite("camel", 300, int(t * 3) % 2 if a.get("walk") else 0), 860, 1420)
+
+
+def _panel(im, box, dark=False):
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle(box, radius=40, fill=(26, 29, 59, 245) if dark else (255, 255, 255, 238))
+    return d
+
+
+def an_formula(im, t, dur, a):
+    """Строки появляются по очереди (пример, решение, правило)."""
+    _decor(im, t, dur, a)
+    lines = a["lines"]
+    dark = a.get("_style") == "finik"
+    n = len(lines)
+    size = a.get("size", 92 if n <= 3 else 76)
+    f = font(size)
+    lh = int(size * 1.45)
+    top = a.get("top", 640)
+    d = _panel(im, (70, top - 40, W - 70, top + lh * n + 10), dark)
+    step = max(.35, min(1.1, (dur - .6) / max(1, n)))
+    for i, ln in enumerate(lines):
+        p = ease((t - i * step) / .3)
+        if p <= 0:
+            continue
+        col = (GOLD if dark else (15, 110, 86)) if i == n - 1 and a.get("last_hl", True) else (INK if dark else DARK_INK)
+        lf = f
+        while d.textlength(ln, font=lf) > W - 200 and lf.size > 40:
+            lf = font(lf.size - 6)
+        d.text((W / 2, top + i * lh + lh / 2 - 10 + (1 - p) * 30), ln, font=lf, fill=col, anchor="mm")
+
+
+def an_big(im, t, dur, a):
+    _decor(im, t, dur, a)
+    s = pop(t / .5)
+    txt = a["text"]
+    f, lines = fit(txt, W - 280, 2, a.get("size", 200), min_size=80)
+    layer = Image.new("RGBA", (W, 600), (0, 0, 0, 0))
+    d = ImageDraw.Draw(layer)
+    col = GOLD if a.get("_style") == "finik" else (15, 110, 86)
+    lh = int(f.size * 1.1)
+    for i, ln in enumerate(lines):
+        d.text((W / 2, 300 - (len(lines) - 1) * lh / 2 + i * lh), ln, font=f, fill=col, anchor="mm",
+               stroke_width=10, stroke_fill=WHITE if a.get("_style") != "finik" else NIGHT)
+    paste_c(im, layer, W / 2, a.get("y", 900), s)
+
+
+def an_sun_beam(im, t, dur, a):
+    d = ImageDraw.Draw(im)
+    d.rectangle((0, 300, W, 1550), fill=(10, 12, 30))
+    rnd = random.Random(5)
+    for _ in range(50):
+        x, y = rnd.randrange(W), rnd.randrange(330, 1540)
+        d.ellipse((x - 2, y - 2, x + 2, y + 2), fill=(220, 220, 255))
+    d.ellipse((-260, 700, 160, 1120), fill=(255, 200, 60))
+    ex, ey, r = 900, 910, 70
+    d.ellipse((ex - r, ey - r, ex + r, ey + r), fill=(70, 140, 230))
+    d.ellipse((ex - 40, ey - 30, ex, ey + 10), fill=(90, 180, 110))
+    p = min(1, t / max(1.5, dur * .8))
+    x = 170 + (ex - r - 170) * p
+    d.line((170, 910, x, 910), fill=(255, 240, 150), width=10)
+    d.ellipse((x - 18, 892, x + 18, 928), fill=(255, 250, 200))
+    mins = min(8, int(p * 8.3))
+    d.text((W / 2, 1250), f"{mins} мин", font=font(120), fill=GOLD, anchor="mm")
+
+
+def an_ice(im, t, dur, a):
+    _decor(im, t, dur, {**a, "decor": a.get("decor")})
+    d = ImageDraw.Draw(im)
+    gx0, gx1, gy0, gy1 = 300, 780, 650, 1300
+    d.rounded_rectangle((gx0, gy0, gx1, gy1), radius=30, outline=(200, 230, 250), width=10)
+    level = 820
+    d.rounded_rectangle((gx0 + 8, level, gx1 - 8, gy1 - 8), radius=24, fill=(120, 190, 240))
+    bob = math.sin(t * 2.5) * 8
+    drop = ease(t / .8)
+    y = 400 + (level - 60 - 400) * drop + bob
+    d.rounded_rectangle((470, y, 610, y + 120), radius=18, fill=(225, 245, 255), outline=(160, 210, 240), width=6)
+    d.text((W / 2, 1400), a.get("label", "лёд легче воды"), font=font(64), fill=DARK_INK, anchor="mm")
+
+
+def an_feet(im, t, dur, a):
+    """Верблюжья ступня почти не вязнет, палка — проваливается."""
+    d = ImageDraw.Draw(im)
+    d.rectangle((0, 1150, W, 1600), fill=SAND)
+    p = ease(t / 1.5)
+    # палка
+    d.rectangle((230, 700 + p * 380, 280, 1150 + p * 380), fill=TRUNK_DARK)
+    d.text((255, 640), "палка", font=font(56), fill=DARK_INK, anchor="mm")
+    # ступня
+    y = 1030 + p * 60
+    d.ellipse((560, y, 900, y + 140), fill=CAMEL_DARK)
+    d.rectangle((680, 650, 780, y + 40), fill=CAMEL)
+    d.text((730, 600), "ступня верблюда", font=font(56), fill=DARK_INK, anchor="mm")
+    d.rectangle((0, 1150, W, 1170), fill=SAND_DARK)
+
+
+def an_brake(im, t, dur, a):
+    """Машина резко тормозит — коробка на сиденье едет вперёд (инерция)."""
+    stop_t = 1.2
+    if t < stop_t:
+        x = 100 + 500 * t / stop_t
+        box_dx = 0
+    else:
+        x = 600
+        box_dx = min(90, (t - stop_t) * 260)
+    paste_c(im, sprite("car", 520, (70, 140, 230)), x, 1360)
+    d = ImageDraw.Draw(im)
+    bx = x - 40 + box_dx
+    d.rounded_rectangle((bx - 40, 1240, bx + 40, 1300), radius=8, fill=(200, 150, 90))
+    if t >= stop_t:
+        d.text((W / 2, 1050), "СТОП!", font=font(130), fill=RED, anchor="mm")
+        if a.get("belt", True):
+            d.text((W / 2, 1180), "пристегнись", font=font(70), fill=DARK_INK, anchor="mm")
+
+
+def an_thermo(im, t, dur, a):
+    """Тёмная и светлая машины на солнце: у тёмной столбик растёт выше (без чисел)."""
+    paste_c(im, sprite("car", 380, (35, 35, 40)), 290, 1300)
+    paste_c(im, sprite("car", 380, (245, 245, 245)), 790, 1300)
+    d = ImageDraw.Draw(im)
+    for x, hot, lab in ((290, 1.0, "тёмная"), (790, .5, "светлая")):
+        lvl = .15 + (hot - .15) * ease(t / 2)
+        d.rounded_rectangle((x - 30, 650, x + 30, 1050), radius=30, fill=WHITE, outline=(150, 150, 160), width=6)
+        h = lvl * 360
+        d.rounded_rectangle((x - 16, 1040 - h, x + 16, 1040), radius=16, fill=RED)
+        d.text((x, 590), lab, font=font(64), fill=DARK_INK, anchor="mm")
+
+
+def an_feather(im, t, dur, a):
+    an_astronaut_jump(im, 0, dur, a)  # лунный пейзаж
+    d = ImageDraw.Draw(im)
+    tt = max(0, t - .5)
+    y = 650 + min(1, tt / 2.2) ** 2 * 520
+    # молоток
+    d.rectangle((300, y - 60, 320, y + 50), fill=(150, 100, 60))
+    d.rectangle((270, y - 80, 350, y - 50), fill=(120, 120, 130))
+    # перо
+    d.ellipse((720, y - 70, 770, y + 50), fill=WHITE)
+    d.line((745, y - 80, 745, y + 60), fill=(200, 200, 210), width=5)
+    if y >= 1170:
+        d.text((W / 2, 1450), "одновременно!", font=font(90), fill=GOLD, anchor="mm")
+
+
+def an_shadow(im, t, dur, a):
+    """Солнце поднимается — тень пальмы укорачивается, потом опускается — удлиняется."""
+    d = ImageDraw.Draw(im)
+    p = min(1, t / max(2, dur * .9))
+    ang = math.pi * p
+    sx, sy = W / 2 - math.cos(ang) * 420, 1150 - math.sin(ang) * 600
+    d.ellipse((sx - 70, sy - 70, sx + 70, sy + 70), fill=(255, 205, 80))
+    base = (W / 2, 1450)
+    paste_c(im, sprite("palm", 420, True, 1), base[0], base[1] - 200)
+    h = max(.15, math.sin(ang))
+    L = 380 * math.cos(ang) / h * .35
+    L = max(-480, min(480, L))
+    d.polygon((base[0] - 20, base[1], base[0] + 20, base[1], base[0] + L + 30, base[1] + 40, base[0] + L - 30,
+               base[1] + 40), fill=(120, 80, 40, 120))
+    hh = 6 + int(12 * p)
+    d.text((W / 2, 1150), f"{hh}:00", font=font(80), fill=DARK_INK, anchor="mm", stroke_width=6, stroke_fill=WHITE)
+
+
+def an_sky(im, t, dur, a):
+    """День → закат: небо краснеет."""
+    p = ease(t / max(2, dur * .8))
+    top = tuple(int(SKY_TOP[i] + ((60, 40, 110)[i] - SKY_TOP[i]) * p) for i in range(3))
+    bot = tuple(int(SKY_BOT[i] + ((250, 110, 60)[i] - SKY_BOT[i]) * p) for i in range(3))
+    sky = _gradient(top, bot, 1250).convert("RGBA")
+    im.alpha_composite(sky.crop((0, 300, W, 1250)), (0, 300))
+    sy = 700 + 500 * p
+    d = ImageDraw.Draw(im)
+    d.ellipse((W / 2 - 90, sy - 90, W / 2 + 90, sy + 90), fill=(255, 200 - int(90 * p), 80))
+    d.rectangle((0, 1250, W, 1700), fill=SAND)
+    paste_c(im, sprite("palm", 460, True, -1), 160, 1150)
+    paste_c(im, sprite("camel", 300, 0), 820, 1350)
+
+
+def an_rainbow(im, t, dur, a):
+    d = ImageDraw.Draw(im)
+    cols = [(230, 60, 60), (245, 150, 50), (245, 220, 60), (80, 190, 90), (70, 150, 230), (70, 80, 180),
+            (140, 70, 180)]
+    p = ease(t / 1.6)
+    for i, c in enumerate(cols):
+        r = 520 - i * 38
+        d.arc((W / 2 - r, 1250 - r, W / 2 + r, 1250 + r), 180, 180 + 180 * p, fill=c, width=40)
+    for x in range(80, W, 90):
+        y = 420 + ((x * 37 + int(t * 600)) % 500)
+        d.line((x, y, x - 10, y + 40), fill=(150, 190, 230), width=6)
+    _decor(im, t, dur, a)
+
+
+def an_day_night(im, t, dur, a):
+    p = (math.sin(t * 1.3) + 1) / 2  # 0 ночь .. 1 день
+    top = tuple(int(15 + (SKY_TOP[i] - 15) * p) for i in range(3))
+    sky = _gradient(top, tuple(int(30 + (SKY_BOT[i] - 30) * p) for i in range(3)), 1250).convert("RGBA")
+    im.alpha_composite(sky.crop((0, 300, W, 1250)), (0, 300))
+    d = ImageDraw.Draw(im)
+    if p > .5:
+        d.ellipse((760, 520, 920, 680), fill=(255, 205, 80))
+    else:
+        d.ellipse((760, 520, 900, 660), fill=(235, 235, 245))
+        d.ellipse((800, 500, 930, 640), fill=top)
+    d.rectangle((0, 1250, W, 1700), fill=SAND if p > .5 else (150, 120, 90))
+    d.text((300, 750), "жарко" if p > .5 else "холодно", font=font(110), fill=WHITE, anchor="mm",
+           stroke_width=8, stroke_fill=(40, 40, 60))
+    paste_c(im, sprite("tent", 300), 760, 1220)
+
+
+def an_waves(im, t, dur, a):
+    """Волны звука от источника; в воде — рыба."""
+    d = ImageDraw.Draw(im)
+    water = a.get("water")
+    if water:
+        d.rectangle((0, 700, W, 1600), fill=(60, 140, 210))
+    cx, cy = a.get("cx", 220), a.get("cy", 1000)
+    for k in range(6):
+        r = ((t * 260 * (2 if water else 1)) + k * 120) % 760
+        d.arc((cx - r, cy - r, cx + r, cy + r), -60, 60, fill=WHITE if water else (15, 110, 86), width=8)
+    if water:
+        for fx, fy, c in ((820, 950, (250, 160, 60)), (700, 1250, (240, 120, 120))):
+            d.ellipse((fx - 70, fy - 35, fx + 70, fy + 35), fill=c)
+            d.polygon((fx + 60, fy, fx + 120, fy - 40, fx + 120, fy + 40), fill=c)
+            d.ellipse((fx - 45, fy - 12, fx - 25, fy + 8), fill=WHITE)
+    if a.get("label"):
+        d.text((W / 2, 1450), a["label"], font=font(70), fill=WHITE if water else DARK_INK, anchor="mm")
+
+
+def an_lever(im, t, dur, a):
+    d = ImageDraw.Draw(im)
+    p = ease((t - .6) / 1.2)
+    ang = math.radians(-12 + 24 * p)
+    fx, fy = 420, 1250
+    L1, L2 = 220, 560
+    x1, y1 = fx - math.cos(ang) * L1, fy + math.sin(ang) * L1
+    x2, y2 = fx + math.cos(ang) * L2, fy - math.sin(ang) * L2
+    d.polygon((fx - 50, fy + 90, fx + 50, fy + 90, fx, fy + 10), fill=(110, 110, 120))
+    d.line((x1, y1, x2, y2), fill=TRUNK_DARK, width=26)
+    d.ellipse((x1 - 110, y1 - 200, x1 + 70, y1 - 10), fill=(140, 140, 150))  # камень
+    d.text((x1 - 20, y1 - 105), "100 кг", font=font(44), fill=WHITE, anchor="mm")
+    d.ellipse((x2 - 40, y2 - 120, x2 + 40, y2 - 40), fill=(15, 110, 86))  # рука-«нажим»
+    d.text((x2, y2 - 170), "нажми", font=font(56), fill=DARK_INK, anchor="mm")
+
+
+def an_compass(im, t, dur, a):
+    _decor(im, t, dur, {**a, "walk": True})
+    d = ImageDraw.Draw(im)
+    cx, cy, r = W / 2, 900, 260
+    d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=WHITE, outline=GOLD, width=14)
+    for k, lab in enumerate("СВЮЗ"):
+        a_ = math.radians(-90 + k * 90)
+        d.text((cx + math.cos(a_) * (r - 60), cy + math.sin(a_) * (r - 60)), lab, font=font(60),
+               fill=DARK_INK, anchor="mm")
+    wob = math.sin(t * 4) * 30 * max(0, 1 - t / 2)
+    a_ = math.radians(-90 + wob)
+    nx, ny = math.cos(a_), math.sin(a_)
+    px, py = -ny, nx
+    d.polygon((cx + nx * 190, cy + ny * 190, cx + px * 26, cy + py * 26, cx - px * 26, cy - py * 26), fill=RED)
+    d.polygon((cx - nx * 190, cy - ny * 190, cx + px * 26, cy + py * 26, cx - px * 26, cy - py * 26),
+              fill=(70, 80, 100))
+
+
+def an_hump(im, t, dur, a):
+    an_camel_stand(im, t, dur, {"x": 540})
+    d = ImageDraw.Draw(im)
+    if t > .8:
+        d.rounded_rectangle((330, 760, 750, 900), radius=30, fill=WHITE)
+        d.text((540, 830), a.get("text", "жир, не вода"), font=font(64), fill=DARK_INK, anchor="mm")
+        d.line((540, 900, 520, 1130), fill=WHITE, width=8)
+
+
+def an_drink(im, t, dur, a):
+    an_camel_stand(im, t, dur, {"x": 380})
+    d = ImageDraw.Draw(im)
+    d.rounded_rectangle((640, 1080, 900, 1450), radius=20, fill=(120, 120, 140))
+    p = 1 - ease(t / max(2, dur * .8))
+    d.rectangle((655, 1440 - 340 * p, 885, 1440), fill=(90, 170, 230))
+    litres = int(round(a.get("litres", 100) * (1 - p)))
+    d.text((770, 990), f"{litres} л", font=font(90), fill=DARK_INK, anchor="mm")
+
+
+def an_honeycomb(im, t, dur, a):
+    _decor(im, t, dur, a)
+    d = ImageDraw.Draw(im)
+    r = 85
+    k = 0
+    for row in range(6):
+        for col in range(6):
+            cx = 160 + col * r * 1.5
+            cy = 560 + row * r * 1.732 + (col % 2) * r * .866
+            if cx > W - 100 or cy > 1350:
+                continue
+            p = ease((t - k * .05) / .25)
+            k += 1
+            if p <= 0:
+                continue
+            pts = [(cx + math.cos(math.radians(60 * i)) * r * p, cy + math.sin(math.radians(60 * i)) * r * p)
+                   for i in range(6)]
+            d.polygon(pts, fill=(250, 200, 70), outline=(200, 140, 30))
+
+
+def an_triangle(im, t, dur, a):
+    """Углы палатки-треугольника складываются в прямую линию: 180°."""
+    d = ImageDraw.Draw(im)
+    A, B, C = (220, 1250), (860, 1250), (520, 680)
+    d.polygon((A, B, C), fill=TENT_A)
+    d.polygon((C, (470, 1250), (570, 1250)), fill=(90, 40, 30))
+    cols = [(15, 110, 86), (70, 140, 230), GOLD]
+    for (x, y), c, st in ((A, cols[0], -62), (B, cols[1], 180), (C, cols[2], 62)):
+        pass
+    d.pieslice((A[0] - 90, A[1] - 90, A[0] + 90, A[1] + 90), -62, 0, fill=cols[0])
+    d.pieslice((B[0] - 90, B[1] - 90, B[0] + 90, B[1] + 90), 180, 180 + 62, fill=cols[1])
+    d.pieslice((C[0] - 90, C[1] - 90, C[0] + 90, C[1] + 90), 62, 118, fill=cols[2])
+    if t > 1.2:
+        p = ease((t - 1.2) / .8)
+        cx, cy = W / 2, 1480
+        d.pieslice((cx - 110, cy - 110, cx + 110, cy + 110), 180, 180 + 62 * p, fill=cols[0])
+        d.pieslice((cx - 110, cy - 110, cx + 110, cy + 110), 242, 242 + 56 * p, fill=cols[2])
+        d.pieslice((cx - 110, cy - 110, cx + 110, cy + 110), 298, 298 + 62 * p, fill=cols[1])
+        d.line((cx - 200, cy, cx + 200, cy), fill=DARK_INK, width=6)
+        if p >= 1:
+            d.text((cx, cy + 60), "180°", font=font(80), fill=DARK_INK, anchor="mm")
+
+
+def an_wheel(im, t, dur, a):
+    """Колесо катится один оборот: путь ≈ 3,14 диаметра."""
+    d = ImageDraw.Draw(im)
+    r = 110
+    circ = 2 * math.pi * r
+    p = min(1, t / max(2, dur * .7))
+    x0 = 120 + r
+    x = x0 + circ * p
+    y = 950
+    d.line((x0, y + r, x0 + circ, y + r), fill=(200, 200, 210), width=6)
+    d.line((x0, y + r, x, y + r), fill=GOLD, width=14)
+    ang = p * 2 * math.pi
+    d.ellipse((x - r, y - r, x + r, y + r), fill=(35, 35, 40))
+    d.ellipse((x - r * .45, y - r * .45, x + r * .45, y + r * .45), fill=(180, 180, 190))
+    mx, my = x + math.sin(ang) * r * .8, y + math.cos(ang) * r * .8
+    d.ellipse((mx - 16, my - 16, mx + 16, my + 16), fill=RED)
+    # диаметры: 3 штуки и чуть-чуть
+    for k in range(3):
+        d.line((x0 + k * 2 * r + 6, 1140, x0 + (k + 1) * 2 * r - 6, 1140), fill=(15, 110, 86), width=14)
+    d.line((x0 + 6 * r + 6, 1140, x0 + circ, 1140), fill=RED, width=14)
+    d.text((W / 2, 1220), "3 диаметра и ещё чуть-чуть", font=font(56), fill=DARK_INK, anchor="mm",
+           stroke_width=6, stroke_fill=WHITE)
+
+
+def an_squares(im, t, dur, a):
+    """Финики складываются в квадраты: 1, 4, 9, 16."""
+    _decor(im, t, dur, a)
+    d = ImageDraw.Draw(im)
+    n = min(4, 1 + int(t / max(.8, dur / 4.5)))
+    s = 70
+    ox, oy = 280, 640
+    for i in range(n):
+        for j in range(n):
+            ring = max(i, j)
+            c = [DATE, (200, 120, 50), (150, 90, 40), (110, 50, 30)][ring]
+            paste_c(im, sprite("date", 50), ox + j * s, oy + i * s)
+    odd = " + ".join(str(2 * k + 1) for k in range(n))
+    d.text((W / 2, 1120), f"{odd} = {n * n}", font=font(84), fill=GOLD if a.get("_style") == "finik"
+           else DARK_INK, anchor="mm")
+
+
+def an_clock(im, t, dur, a):
+    _decor(im, t, dur, a)
+    d = ImageDraw.Draw(im)
+    cx, cy, r = W / 2, 900, 290
+    d.ellipse((cx - r, cy - r, cx + r, cy + r), fill=WHITE, outline=(15, 110, 86), width=16)
+    for k in range(12):
+        a_ = math.radians(k * 30 - 60)
+        d.text((cx + math.cos(a_) * (r - 55), cy + math.sin(a_) * (r - 55)), str(k + 1), font=font(50),
+               fill=DARK_INK, anchor="mm")
+    hh = a.get("hour", 3)
+    p = ease(t / 1.2)
+    ha = math.radians(-90 + 30 * hh * p)
+    d.line((cx, cy, cx + math.cos(ha) * 160, cy + math.sin(ha) * 160), fill=DARK_INK, width=18)
+    d.line((cx, cy, cx, cy - 240), fill=(70, 140, 230), width=10)
+    if p >= 1 and a.get("angle"):
+        d.pieslice((cx - 90, cy - 90, cx + 90, cy + 90), -90, -90 + 30 * hh, fill=(242, 199, 110))
+        d.text((cx + 130, cy - 130), a["angle"], font=font(64), fill=RED, anchor="mm")
+
+
+def an_pairs(im, t, dur, a):
+    _decor(im, t, dur, a)
+    d = _panel(im, (150, 560, W - 150, 1330))
+    rows = [("1 + 100", "101"), ("2 + 99", "101"), ("3 + 98", "101"), ("…", ""), ("50 + 51", "101")]
+    for i, (l, r) in enumerate(rows):
+        p = ease((t - i * .45) / .3)
+        if p <= 0:
+            continue
+        y = 640 + i * 110
+        d.text((300, y), l, font=font(80), fill=DARK_INK, anchor="lm")
+        if r:
+            d.text((720, y), f"= {r}", font=font(80), fill=(15, 110, 86), anchor="lm")
+    if t > 2.6:
+        d.text((W / 2, 1250), "50 × 101 = 5050", font=font(96), fill=RED, anchor="mm")
+
+
+def an_astronaut(im, t, dur, a):
+    an_astronaut_jump(im, 0.6, dur, a)
+    if a.get("label"):
+        ImageDraw.Draw(im).text((W / 2, 1450), a["label"], font=font(80), fill=WHITE, anchor="mm")
+
+
+def an_pot(im, t, dur, a):
+    """Кастрюля на огне: внизу кипит при 100°, в горах раньше."""
+    d = ImageDraw.Draw(im)
+    if a.get("mountain"):
+        d.polygon((0, 1300, 380, 600, 760, 1300), fill=(130, 120, 140))
+        d.polygon((300, 750, 380, 600, 460, 750), fill=WHITE)
+    px = 760 if a.get("mountain") else W / 2
+    d.rounded_rectangle((px - 170, 1050, px + 170, 1300), radius=20, fill=(90, 90, 100))
+    for k in range(5):
+        bx = px - 120 + k * 60
+        by = 1040 - ((t * 120 + k * 37) % 180)
+        d.ellipse((bx - 14, by - 14, bx + 14, by + 14), outline=WHITE, width=5)
+    for k in range(4):
+        fx = px - 120 + k * 80
+        d.polygon((fx, 1390, fx + 40, 1310 - 20 * math.sin(t * 8 + k), fx + 80, 1390), fill=(250, 140, 40))
+    d.text((px, 960), a.get("temp", "100°"), font=font(100), fill=RED, anchor="mm")
+
+
+def an_calendar(im, t, dur, a):
+    _decor(im, t, dur, a)
+    d = _panel(im, (180, 600, 900, 1200))
+    d.rectangle((180, 600, 900, 700), fill=(15, 110, 86))
+    d.text((540, 650), a.get("month", "ФЕВРАЛЬ"), font=font(56), fill=WHITE, anchor="mm")
+    days = a.get("days", 29)
+    for i in range(days):
+        x = 230 + (i % 7) * 95
+        y = 750 + (i // 7) * 95
+        last = i == days - 1
+        if last and t < 1.2:
+            continue
+        d.text((x + 20, y + 20), str(i + 1), font=font(46 if not last else 56),
+               fill=RED if last else DARK_INK, anchor="mm")
 
 
 ANIMS = {k[3:]: v for k, v in globals().items() if k.startswith("an_")}
@@ -687,7 +1139,7 @@ def build(fact, workdir, out_path):
     for si, (sc, dur) in enumerate(zip(fact["scenes"], durs)):
         nfr = int(round(dur * FPS))
         anim = ANIMS[sc.get("anim", "text")]
-        args = sc.get("args", {})
+        args = {**sc.get("args", {}), "_style": style}
         cap = sc.get("caption")
         cap_img = text_card(cap, size=sc.get("cap_size", 78), color=DARK_INK if style != "finik" else INK,
                             fill=(255, 255, 255, 235) if style != "finik" else (26, 29, 59, 240)) if cap else None

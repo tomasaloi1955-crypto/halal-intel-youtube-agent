@@ -122,7 +122,8 @@ def load_state():
     st.setdefault("last_fail_notice", None)
     st.setdefault("tg_channel", None)   # {"id", "username", "title"} — куда ещё публикуем
     st.setdefault("lessons", {"cursor": {}, "last_date": None})  # авто-уроки (lessons.py)
-    st.setdefault("ads", {"bank": [], "last_date": None})  # ротация рекламы (maybe_post_ad)
+    st.setdefault("ads", {"bank": [], "last_date": None})
+    st.setdefault("facts", {"cursor": 0, "done": {}, "pending": []})  # «А ты знал?» (maybe_facts)  # ротация рекламы (maybe_post_ad)
     st.setdefault("essays", {"n": 0, "last_date": None})  # рубрика «Минусы обычной школы» (essay.py)
     used_days = [d["day"] for d in st["drafts"] + st["queue"] if d.get("day")]
     st["day"] = max([st["day"]] + [x + 1 for x in used_days])  # номер следующего ролика
@@ -289,7 +290,7 @@ def _fallback_media(spec, srcdir):
 def render(draft):
     """Собирает видео черновика (или берёт уже собранное). Возвращает (mp4, обложка)."""
     workdir = os.path.join(WORK, draft["id"])
-    if draft.get("kind") in ("lesson", "ad", "essay"):  # готовый ролик, лежит в Telegram
+    if draft.get("kind") in ("lesson", "ad", "essay", "fact"):  # готовый ролик, лежит в Telegram
         out = os.path.join(workdir, f"{draft['kind']}.mp4")
         if not os.path.exists(out):
             download(draft["video_file_id"], out)
@@ -355,7 +356,7 @@ def _buttons(draft_id):
 
 
 def send_preview(chat, draft):
-    if draft.get("kind") in ("lesson", "ad", "essay"):
+    if draft.get("kind") in ("lesson", "ad", "essay", "fact"):
         return send_ready_preview(chat, draft)
     video, cover = render(draft)
     t = draft["texts"]
@@ -940,7 +941,7 @@ def _own_texts(body):
     return t
 
 
-def publish_now(st, chat, d):
+def publish_now(st, chat, d, skip=()):
     """Сразу публикует готовый ролик (реклама или свой) на все площадки, мимо очереди."""
     from tamra.publish import publish_all
     send(chat, f"🚀 Выкладываю «{d['texts']['hook']}» на все площадки, это 2–5 минут…")
@@ -948,7 +949,7 @@ def publish_now(st, chat, d):
         video, _ = render(d)
         results = publish_all(video, d["texts"], writer.full_caption(d["texts"]),
                               yt_token=yt_auth.token_json(st), thumb=None,
-                              tg_channel=st.get("tg_channel"), st=st)
+                              tg_channel=st.get("tg_channel"), st=st, skip=skip)
     except Exception as e:
         send(chat, f"🔴 Не получилось выложить: {str(e)[:300]}")
         return False
@@ -1200,6 +1201,9 @@ def handle_callback(st, cq):
         return
     action, _, draft_id = (cq.get("data") or "").partition(":")
     action = {"pub": "q"}.get(action, action)  # кнопки старых превью
+    if action in ("fredo", "fdel"):  # «А ты знал?»
+        fact_callback(st, chat, action, draft_id)
+        return
     d = _find_draft(st, draft_id or None)
     if not d:
         queued = next((x for x in st["queue"] if x["id"] == draft_id), None)
@@ -1456,6 +1460,109 @@ def process(st, updates):
         save_state(st)
 
 
+# ── «А ты знал?» (tamra/facts.py, банк tamra/facts_bank.py) ─────────────────
+# Каждый день в часы TAMRA_FACT_SLOTS (по умолчанию 10 и 15 по Алматы) выходит факт из банка по кругу.
+# За TAMRA_FACT_LEAD часов до слота бот собирает ролик (один запрос голоса) и присылает превью
+# с кнопками «🔁 Другой факт» / «❌ Не выпускать»; в слот ролик сам уходит на все площадки.
+# В дни TAMRA_FACT_YT_SKIP_DAYS (пн, ср, сб — там выходят буквы и общий лимит YouTube занят)
+# второй и следующие факты дня идут без YouTube. Выключено, пока TAMRA_FACTS не «on».
+
+def _facts_on():
+    return os.getenv("TAMRA_FACTS", "off").lower() in ("on", "1", "true", "yes")
+
+
+def _fact_buttons(draft_id):
+    return {"inline_keyboard": [[
+        {"text": "🔁 Другой факт", "callback_data": f"fredo:{draft_id}"},
+        {"text": "❌ Не выпускать", "callback_data": f"fdel:{draft_id}"},
+    ]]}
+
+
+def make_fact(st, chat, slot_iso):
+    from tamra import facts, facts_bank
+    fs = st["facts"]
+    order = facts_bank.ORDER
+    fid = order[fs["cursor"] % len(order)]
+    fs["cursor"] += 1
+    draft_id = "fact_" + datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S_") + uuid.uuid4().hex[:4]
+    workdir = os.path.join(WORK, draft_id)
+    os.makedirs(workdir, exist_ok=True)
+    fact = facts_bank.BY_ID[fid]
+    try:
+        video, _ = facts.build(fact, os.path.join(workdir, "work"), os.path.join(workdir, "fact.mp4"))
+    except Exception as e:
+        print(f"[TAMRA] Факт {fid} не собрался: {e}")
+        send(chat, f"🔴 Не получилось собрать факт «{fact['title']}»: {str(e)[:300]}")
+        return False
+    texts = {"hook": fact["title"], "title": fact["title"][:90],
+             "caption": fact["title"] + "\n\nКаждый день интересные факты и уроки от школы Tamra.",
+             "hashtags": ["#аТыЗнал", "#tamraschool", "#" + {"math": "математика", "physics": "физика"}.get(
+                 fact["rubric"], "природа"), "#детям", "#shorts"], "subtitles": []}
+    when = datetime.fromisoformat(slot_iso).strftime("%d.%m %H:%M")
+    with open(video, "rb") as f:
+        res = api("sendVideo", chat_id=chat, supports_streaming=True, width=1080, height=1920,
+                  caption=f"💡 А ты знал? · выйдет {when}\n{fact['title']}"[:1024],
+                  reply_markup=_fact_buttons(draft_id), files={"video": ("tamra_fact.mp4", f, "video/mp4")})
+    if not res.get("ok"):
+        send(chat, f"Не смогла прислать факт: {res.get('description')}")
+        return False
+    fs["pending"].append({"id": draft_id, "kind": "fact", "day": None, "fact": fid, "slot": slot_iso,
+                          "texts": texts, "video_file_id": res["result"]["video"]["file_id"]})
+    return True
+
+
+def maybe_facts(st):
+    if not _facts_on():
+        return
+    chat = os.getenv("TAMRA_TG_CHAT_ID", "").strip() or st.get("owner")
+    if not chat:
+        return
+    fs = st["facts"]
+    now = datetime.now(_tz())
+    today = now.date().isoformat()
+    if today < os.getenv("TAMRA_FACT_START", ""):
+        return
+    slots = sorted(int(x) for x in os.getenv("TAMRA_FACT_SLOTS", "10,15").split(",") if x.strip())
+    lead = int(os.getenv("TAMRA_FACT_LEAD", "2"))
+    skip_days = {int(x) for x in os.getenv("TAMRA_FACT_YT_SKIP_DAYS", "0,2,5").split(",") if x.strip()}
+    # 1) собрать заранее
+    for h in slots:
+        key = f"{today}T{h:02d}"
+        slot = now.replace(hour=h, minute=0, second=0, microsecond=0)
+        if key in fs["done"] or now < slot.replace(hour=max(0, h - lead)) or now >= slot:
+            continue
+        fs["done"][key] = "build"  # одна попытка на слот: ошибка не жжёт квоту голоса каждые 20 с
+        save_state(st)
+        make_fact(st, chat, slot.isoformat())
+        save_state(st)
+    # 2) выпустить в свой час
+    for d in list(fs["pending"]):
+        slot = datetime.fromisoformat(d["slot"])
+        if now < slot:
+            continue
+        fs["pending"].remove(d)
+        first = int(slot.hour) == slots[0]
+        skip = ("YouTube",) if (slot.weekday() in skip_days and not first) else ()
+        save_state(st)
+        publish_now(st, chat, d, skip=skip)
+    # старые отметки не копим
+    fs["done"] = {k: v for k, v in fs["done"].items() if k >= (now.date().replace(day=1)).isoformat()}
+
+
+def fact_callback(st, chat, action, draft_id):
+    fs = st["facts"]
+    d = next((x for x in fs["pending"] if x["id"] == draft_id), None)
+    if not d:
+        send(chat, "Этот факт уже вышел или убран.")
+        return
+    fs["pending"].remove(d)
+    if action == "fdel":
+        send(chat, f"❌ Не выпускаю «{d['texts']['hook']}».")
+        return
+    send(chat, "🔁 Собираю другой факт на это же время…")
+    make_fact(st, chat, d["slot"])
+
+
 def poll_once():
     """Один проход: забрать накопившиеся сообщения, при необходимости собрать ролик."""
     st = load_state()
@@ -1471,6 +1578,8 @@ def poll_once():
     maybe_make_lesson(st)
     save_state(st)
     maybe_post_ad(st)
+    save_state(st)
+    maybe_facts(st)
     save_state(st)
     publish_due(st)
     save_state(st)
@@ -1488,6 +1597,7 @@ def poll_loop():
             maybe_make_essay(st)
             maybe_make_lesson(st)
             maybe_post_ad(st)
+            maybe_facts(st)
             publish_due(st)
             save_state(st)
         except Exception as e:

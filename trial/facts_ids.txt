@@ -1,3 +1,2 @@
-moon
-div5
-thunder
+seatbelt
+triangle
