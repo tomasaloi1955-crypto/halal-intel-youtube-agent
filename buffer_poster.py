@@ -169,7 +169,7 @@ def post_video(video_path, caption, org_id, ch, ai_generated=True, delay_min=3):
 # Instagram «Халяль Интеллидженс» в Buffer. Только по точному id: в той же
 # организации Buffer есть Instagram школы Tamra, брать «первый попавшийся» нельзя.
 # Пусто — Instagram не публикуется. Вписать id после подключения её аккаунта.
-HALAL_INSTAGRAM = ""
+HALAL_INSTAGRAM = "6b350b46ff36e1dda2417de7"  # frey_a8973, подключён 30 дек
 
 
 def find_halal_instagram():
