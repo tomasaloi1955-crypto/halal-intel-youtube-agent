@@ -225,7 +225,37 @@
   ],
   "drafts": [],
   "pending": [],
-  "queue": [],
+  "queue": [
+    {
+      "id": "20261230_030000_72ba",
+      "kind": "lesson",
+      "day": null,
+      "texts": {
+        "hook": "Буква ба и точка",
+        "title": "Учим арабскую букву ба за минуту с Tamra",
+        "caption": "Простой и увлекательный урок арабского языка для детей. Учимся отличать букву ба и запоминаем расположение точки.\n\nВедёт Марьям, учительница Tamra School.\nПодпишитесь на канал: каждый день новый урок.\n\n👉 Неделя бесплатно в боте школы:\nhttps://t.me/Tolibatulgilm_bot",
+        "hashtags": [
+          "#арабский",
+          "#учеба",
+          "#дети",
+          "#Tamra",
+          "#tamraschool",
+          "#урокзаминуту",
+          "#онлайншкола"
+        ],
+        "subtitles": []
+      },
+      "video_file_id": "BAACAgIAAxkDAAIBFWs0c_gH2sKFOjD2O8mpRWyzefLzAAL8qQACe9qpSReiBwFa1gr5PQQ",
+      "media": [],
+      "notes": [],
+      "lesson": {
+        "rubric": "minute",
+        "subject": "arabic",
+        "topic": "Буква ба и её точка"
+      },
+      "slot": "2026-12-30"
+    }
+  ],
   "publish_hour": 19,
   "last_publish_date": "2026-12-28",
   "last_fail_notice": "2026-10-19",
@@ -237,16 +267,16 @@
   },
   "lessons": {
     "cursor": {
-      "n": 14,
-      "minute": 7,
+      "n": 15,
+      "minute": 8,
       "math": 2,
       "puzzle": 4,
       "russian": 2,
       "parents": 3,
       "english": 2,
-      "arabic": 1
+      "arabic": 2
     },
-    "last_date": "2026-12-29"
+    "last_date": "2026-12-30"
   },
   "meta_refresh_check": "2026-12-30",
   "essays": {
