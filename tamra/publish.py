@@ -282,7 +282,7 @@ def _threads_text(texts, caption):
     return text
 
 
-def publish_all(video_path, texts, caption, yt_token=None, thumb=None, tg_channel=None, st=None):
+def publish_all(video_path, texts, caption, yt_token=None, thumb=None, tg_channel=None, st=None, skip=()):
     """Публикует во все настроенные площадки. Возвращает {площадка: строка-итог для Telegram}.
     st — состояние бота: в нём ключи Instagram/Threads/TikTok, подключённые из чата (tamra/socials.py)."""
     from tamra import socials
@@ -334,6 +334,9 @@ def publish_all(video_path, texts, caption, yt_token=None, thumb=None, tg_channe
     results = {}
     try:
         for name, run, ok in jobs:
+            if name in skip:  # например, YouTube в дни, когда общий лимит загрузок занят
+                results[name] = "⏭ пропущено сегодня"
+                continue
             try:
                 r = run()
                 results[name] = ("✅ " + ok(r)) if r else "⏭ не настроено (нет ключей)"

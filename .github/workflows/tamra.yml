@@ -78,6 +78,14 @@ jobs:
           TAMRA_ALPHABET_DAYS: "0,2,5"
           TAMRA_ALPHABET_HOUR: "13"
           TAMRA_ALPHABET_START: "2027-01-04"
+          # «А ты знал?» (tamra/facts.py): 10:00 и 15:00, превью за 2 часа. Второй факт дня идёт без YouTube
+          # в пн/ср/сб (буквы) и вт/пт (реклама): общий с Halal лимит загрузок ~6 в день.
+          # Включено 30.12 по её «С первого голосом попроще потом подключи лучший».
+          TAMRA_FACTS: "on"
+          TAMRA_FACT_SLOTS: "10,15"
+          TAMRA_FACT_START: "2027-01-01"
+          TAMRA_FACT_YT_SKIP_DAYS: "0,1,2,4,5"
+          TAMRA_FACT_BEST_VOICE_FROM: "2027-01-07"   # до этого — голос lite (лимит Sulafat занят буквами)
           # отдельный ключ Gemini для обложек («Nano Banana»); нет — берётся GEMINI_API_KEY
           TAMRA_GEMINI_API_KEY: ${{ secrets.TAMRA_GEMINI_API_KEY }}
           ELEVENLABS_API_KEY: ${{ secrets.ELEVENLABS_API_KEY }}
