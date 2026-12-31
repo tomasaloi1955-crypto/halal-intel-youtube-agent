@@ -237,7 +237,37 @@
   ],
   "drafts": [],
   "pending": [],
-  "queue": [],
+  "queue": [
+    {
+      "id": "20261231_030013_d7fd",
+      "kind": "lesson",
+      "day": null,
+      "texts": {
+        "hook": "Мотивация без лотерей",
+        "title": "Как мотивировать ребёнка учиться без лотерей и крика",
+        "caption": "Простая и честная система мотивации в онлайн-школе Tamra. Зарабатывайте баллы и финики без пустых обещаний.\n\nВедёт Хадижа, учительница Tamra School.\nПодпишитесь на канал: каждый день новый урок.\n\n👉 Неделя бесплатно в боте школы:\nhttps://t.me/Tolibatulgilm_bot",
+        "hashtags": [
+          "#воспитание",
+          "#дети",
+          "#мотивация",
+          "#tamra",
+          "#tamraschool",
+          "#семейноеобучение",
+          "#онлайншкола"
+        ],
+        "subtitles": []
+      },
+      "video_file_id": "BAACAgIAAxkDAAIBGWs1xaNDrTVz7XF7oZAN6koQEkSYAAI2swACRLqwSdIvo_4u1ZlNPQQ",
+      "media": [],
+      "notes": [],
+      "lesson": {
+        "rubric": "parents",
+        "subject": "parents",
+        "topic": "Как финики мотивируют ребёнка без лотерей и наказаний"
+      },
+      "slot": "2026-12-31"
+    }
+  ],
   "publish_hour": 19,
   "last_publish_date": "2026-12-30",
   "last_fail_notice": "2026-10-19",
@@ -249,16 +279,16 @@
   },
   "lessons": {
     "cursor": {
-      "n": 15,
+      "n": 16,
       "minute": 8,
       "math": 2,
       "puzzle": 4,
       "russian": 2,
-      "parents": 3,
+      "parents": 4,
       "english": 2,
       "arabic": 2
     },
-    "last_date": "2026-12-30"
+    "last_date": "2026-12-31"
   },
   "meta_refresh_check": "2026-12-31",
   "essays": {
