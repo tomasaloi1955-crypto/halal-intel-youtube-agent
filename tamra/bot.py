@@ -152,8 +152,16 @@ def api(method, files=None, **params):
 
 
 def send(chat, text, **kw):
+    """Сообщение хозяйке. Обрыв связи с Telegram не роняет работу бота: три попытки, потом
+    пропускаем (29 дек из-за обрыва после публикации потерялись отчёт и запись в истории)."""
     for i in range(0, max(1, len(text)), 4000):
-        api("sendMessage", chat_id=chat, text=text[i:i + 4000], disable_web_page_preview=True, **kw)
+        for attempt in range(3):
+            try:
+                api("sendMessage", chat_id=chat, text=text[i:i + 4000], disable_web_page_preview=True, **kw)
+                break
+            except Exception as e:
+                print(f"[TAMRA] Сообщение не ушло (попытка {attempt + 1}): {e}")
+                time.sleep(5 * (attempt + 1))
 
 
 def download(file_id, dest):
@@ -522,11 +530,13 @@ def publish_item(st, chat, d):
             send(chat, f"⏸ «{label(d)}» ждёт в очереди — ни одна площадка не приняла:\n"
                        + "\n".join(f"{k}: {v}" for k, v in results.items()))
         return False
-    send(chat, f"🚀 Вышел «{label(d)}»:\n" + "\n".join(f"{k}: {v}" for k, v in results.items()))
+    # сначала запоминаем выход, потом отчёт: отчёт может не дойти, а история должна остаться
     st["history"] = (st["history"] + [{
         "day": d["day"], "date": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
         "hook": d["texts"]["hook"], "results": results}])[-90:]
     st["stock_used"] = (st["stock_used"] + [c["id"] for c in d.get("stock_clips", [])])[-300:]
+    save_state(st)
+    send(chat, f"🚀 Вышел «{label(d)}»:\n" + "\n".join(f"{k}: {v}" for k, v in results.items()))
     shutil.rmtree(os.path.join(WORK, d["id"]), ignore_errors=True)
     return True
 
@@ -954,10 +964,11 @@ def publish_now(st, chat, d, skip=()):
     except Exception as e:
         send(chat, f"🔴 Не получилось выложить: {str(e)[:300]}")
         return False
-    send(chat, f"🚀 Вышел «{d['texts']['hook']}»:\n" + "\n".join(f"{k}: {v}" for k, v in results.items()))
     st["history"] = (st["history"] + [{
         "day": None, "date": datetime.now(timezone.utc).strftime("%Y-%m-%d"),
         "hook": d["texts"]["hook"], "results": results, "now": True}])[-90:]
+    save_state(st)
+    send(chat, f"🚀 Вышел «{d['texts']['hook']}»:\n" + "\n".join(f"{k}: {v}" for k, v in results.items()))
     shutil.rmtree(os.path.join(WORK, d["id"]), ignore_errors=True)
     return True
 
