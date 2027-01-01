@@ -1,0 +1,85 @@
+name: Tamra «Учим дуа» — сборка роликов заранее
+
+# Собирает ролики серии «Учим дуа» (tamra/dua.py) заранее, по 2 за раз, и кладёт их в релиз
+# tamra-dua (dua_NN.mp4 + texts.json). Бот Tamra берёт готовые ролики оттуда в чт 13:00 и вс 10:00.
+# Общие фразы голоса («Послушай», «Теперь повтори»…) хранятся в релизе (dua_cues.tar.gz) и
+# не озвучиваются заново. Ничего не публикует. Когда все собраны — ничего не делает.
+on:
+  schedule:
+    - cron: "40 17 * * *"   # 22:40 по Алматы — после сборки букв алфавита
+  workflow_dispatch:
+    inputs:
+      ids:
+        description: "Пересобрать эти номера через запятую (пусто — следующие несобранные)"
+        required: false
+        default: ""
+
+permissions:
+  contents: write
+
+concurrency:
+  group: tamra-dua-build
+  cancel-in-progress: false
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    timeout-minutes: 60
+    env:
+      GH_TOKEN: ${{ github.token }}
+      TAG: tamra-dua
+      BATCH: "2"
+      COUNT: "10"
+    steps:
+      - uses: actions/checkout@v4
+      - name: Какие дуа собирать
+        id: todo
+        run: |
+          gh release view "$TAG" >/dev/null 2>&1 || gh release create "$TAG" --title "Tamra: Учим дуа" \
+            --notes "Готовые ролики серии «Учим дуа». Собирает tamra_dua_build.yml."
+          have=$(gh release view "$TAG" --json assets --jq '.assets[].name' | grep -oE '^dua_[0-9]{2}\.mp4$' | grep -oE '[0-9]{2}' | sed 's/^0//' | sort -n | tr '\n' ' ')
+          echo "уже есть: $have"
+          want="${{ inputs.ids }}"
+          if [ -z "$want" ]; then
+            c=0
+            for n in $(seq 1 $COUNT); do
+              case " $have " in *" $n "*) ;; *) want="$want,$n"; c=$((c+1));; esac
+              [ $c -ge $BATCH ] && break
+            done
+            want="${want#,}"
+          fi
+          echo "собрать: ${want:-ничего}"
+          echo "ids=$want" >> "$GITHUB_OUTPUT"
+      - uses: actions/setup-python@v5
+        if: steps.todo.outputs.ids != ''
+        with:
+          python-version: "3.11"
+      - name: ffmpeg и арабская вёрстка
+        if: steps.todo.outputs.ids != ''
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg libfribidi0 libraqm0
+      - name: Шрифты, зависимости, общие фразы голоса
+        if: steps.todo.outputs.ids != ''
+        run: |
+          curl -fsSL -o brand/fonts/Nunito.ttf "https://github.com/google/fonts/raw/main/ofl/nunito/Nunito%5Bwght%5D.ttf" || echo "Nunito не скачался"
+          curl -fsSL -o brand/fonts/NotoNaskhArabic.ttf "https://github.com/google/fonts/raw/main/ofl/notonaskharabic/NotoNaskhArabic%5Bwght%5D.ttf" || echo "арабский шрифт не скачался"
+          pip install Pillow==10.4.0
+          mkdir -p out/cues
+          gh release download "$TAG" -p dua_cues.tar.gz -D /tmp 2>/dev/null && tar -xzf /tmp/dua_cues.tar.gz -C out/cues || echo "общих фраз ещё нет"
+      - name: Собрать и положить в релиз
+        if: steps.todo.outputs.ids != ''
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_TTS_API_KEY: ${{ secrets.GEMINI_TTS_API_KEY }}
+          TAMRA_GEMINI_API_KEY: ${{ secrets.TAMRA_GEMINI_API_KEY }}
+        run: |
+          for n in $(echo "${{ steps.todo.outputs.ids }}" | tr ',' ' '); do
+            if python -m tamra.dua --out out --ids "$n"; then
+              f=$(printf "out/dua_%02d.mp4" "$n")
+              gh release upload "$TAG" "$f" "$f.texts.json" --clobber
+            else
+              echo "::warning::дуа $n не собралось — попробую в следующий запуск"
+            fi
+          done
+          if ls out/cues/*.wav >/dev/null 2>&1; then
+            tar -czf /tmp/dua_cues.tar.gz -C out/cues . && gh release upload "$TAG" /tmp/dua_cues.tar.gz --clobber
+          fi

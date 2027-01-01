@@ -36,7 +36,7 @@ jobs:
           python-version: "3.11"
 
       - name: Установить ffmpeg
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg fonts-noto-cjk
 
       - name: Шрифты для уроков (Nunito, как на сайте школы, и арабский Noto Naskh)
         run: |
@@ -64,9 +64,15 @@ jobs:
           TAMRA_LESSON_DAYS: "0,1,2,3,4,5,6"
           TAMRA_LESSON_HOUR: "8"
           TAMRA_LESSON_AUTO: "on"
-          # «Минусы обычной школы» (tamra/essay.py): по средам и субботам в 8:00 превью, в 19:00 выход вместо урока
+          # урок дня по предметам (её «Да, включай» 1 янв 2027): пн математика, вт химия, ср биология,
+          # чт арабский, пт китайский, сб английский, вс физика. Китайский — после её одобрения пробы
+          # голоса; до того в пятницу математика (задачка).
+          TAMRA_LESSON_WEEK: "math,chemistry,biology,arabic,math,english,physics"
+          # «Минусы обычной школы» (tamra/essay.py): с 1 янв 2027 раз в неделю — вс, превью в 8:00,
+          # выход в 13:00 (урок в 19:00 в этот день тоже выходит)
           TAMRA_ESSAYS: "on"
-          TAMRA_ESSAY_DAY: "2,5"
+          TAMRA_ESSAY_DAY: "6"
+          TAMRA_ESSAY_HOUR: "13"
           # ротация рекламы (tamra/bot.py: maybe_post_ad): по вторникам и пятницам в 13:00, отдельно от урока
           TAMRA_ADS: "on"
           TAMRA_AD_DAYS: "1,4"
@@ -84,7 +90,13 @@ jobs:
           TAMRA_FACTS: "on"
           TAMRA_FACT_SLOTS: "10,15"
           TAMRA_FACT_START: "2027-01-01"
-          TAMRA_FACT_YT_SKIP_DAYS: "0,1,2,4,5"
+          TAMRA_FACT_YT_SKIP_DAYS: "0,1,2,3,4,5"
+          TAMRA_FACT_YT_SKIP_ALL_DAYS: "6"   # вс 10:00 на YouTube выходит дуа вместо факта
+          # «Учим дуа» (tamra/dua.py): чт 13:00 и вс 10:00 с 3 янв, превью за 2 часа с «❌ Не выпускать».
+          # Ролики — релиз tamra-dua (собирает tamra_dua_build.yml). Её «Да, включай» 1 янв 2027.
+          TAMRA_DUA: "on"
+          TAMRA_DUA_SLOTS: "3:13,6:10"
+          TAMRA_DUA_START: "2027-01-03"
           TAMRA_FACT_BEST_VOICE_FROM: "2027-01-07"   # до этого — голос lite (лимит Sulafat занят буквами)
           # отдельный ключ Gemini для обложек («Nano Banana»); нет — берётся GEMINI_API_KEY
           TAMRA_GEMINI_API_KEY: ${{ secrets.TAMRA_GEMINI_API_KEY }}

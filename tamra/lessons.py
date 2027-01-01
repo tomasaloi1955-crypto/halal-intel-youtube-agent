@@ -145,9 +145,11 @@ def _prompt(rubric, subject, topic, teacher):
         task = """Это урок естественных наук. Объясни явление на примере из жизни ребёнка
 (кухня, двор, пустыня, финиковая пальма, верблюд). Только проверенные школьные факты, без
 выдуманных чисел: если называешь число — только общеизвестное (100 градусов, 206 костей).
+Если не уверен в числе — не называй его вовсе. Сравнения должны быть верными по науке
+(притяжение Земли — не магнит и не щит). Все подписи на экране должны совпадать со словами.
 Никаких опытов с огнём, кислотами, электричеством из розетки, бытовой химией и лекарствами —
 не предлагай ребёнку ничего повторять дома, кроме совсем безопасного (вода, соль, лёд, бумага).
-В конце вопрос зрителю (question) и ответ (answer)."""
+В конце вопрос зрителю (question) на понимание, а не на число, и ответ (answer)."""
     elif subject == "chinese":
         task = """Это урок китайского для начинающих (путунхуа). Китайские слова в say пиши
 иероглифами (их прочтёт голос), объяснение — по-русски. На экране: сцена big, где text —
@@ -327,7 +329,37 @@ def _validate(raw, rubric=""):
     }
 
 
+FACT_CHECK_SUBJECTS = ("chemistry", "biology", "physics", "chinese")
+
+
+def _fact_check(script, subject):
+    """Вторая нейросеть-«строгий учитель» проверяет точность фактов. None — всё верно."""
+    subj = lesson_topics.TEACHERS[subject][1]
+    lines = "\n".join(f"- говорит: {sc['say']} | на экране: {json.dumps(sc['show'], ensure_ascii=False)}"
+                      for sc in script["scenes"])
+    prompt = f"""Ты строгий учитель предмета «{subj}» и научный редактор детских роликов.
+Проверь сценарий короткого урока для детей 7–11 лет на тему «{script['topic']}».
+Ищи: фактические и научные ошибки, неверные или сомнительные числа, вводящие в заблуждение
+сравнения, расхождения между словами и надписью на экране, опасные советы. Для китайского —
+ошибки в иероглифах, пиньине, тонах и переводе. Простые упрощения для детей допустимы, если
+они не ложны.
+СЦЕНАРИЙ:
+{lines}
+Верни ТОЛЬКО JSON: {{"ok": true или false, "problems": ["коротко, что не так и как верно"]}}"""
+    try:
+        res = _gemini_text(prompt)
+    except Exception as e:
+        return f"проверка фактов не ответила: {str(e)[:120]}"
+    if not res:
+        return "проверка фактов не ответила"
+    if res.get("ok") and not res.get("problems"):
+        return None
+    return "; ".join(str(p) for p in (res.get("problems") or ["проверка не прошла"]))[:600]
+
+
 def write_script(rubric, subject, topic, attempts=3):
+    if subject in FACT_CHECK_SUBJECTS:
+        attempts = max(attempts, 4)
     teacher = lesson_topics.TEACHERS[subject]
     prompt = _prompt(rubric, subject, topic, teacher)
     last = ""
@@ -357,6 +389,12 @@ def write_script(rubric, subject, topic, attempts=3):
             continue
         script.update(rubric=rubric, subject=subject, topic=topic,
                       teacher=teacher[0], subject_title=teacher[1])
+        if subject in FACT_CHECK_SUBJECTS:
+            err = _fact_check(script, subject)
+            if err:
+                last = "научный редактор нашёл ошибки: " + err
+                print(f"[LESSON] {last}")
+                continue
         return script
     raise RuntimeError(f"сценарий не получился за {attempts} попытки: {last}")
 
