@@ -28,7 +28,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       TAG: tamra-alphabet
-      BATCH: "4"
+      BATCH: "2"   # 1 янв 2027: бесплатный голос — 10 фраз в день на модель и ключ, 4 буквы съедали всё
     steps:
       - uses: actions/checkout@v4
       - name: Какие буквы собирать

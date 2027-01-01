@@ -6,7 +6,7 @@ name: Tamra «Учим дуа» — сборка роликов заранее
 # не озвучиваются заново. Ничего не публикует. Когда все собраны — ничего не делает.
 on:
   schedule:
-    - cron: "40 17 * * *"   # 22:40 по Алматы — после сборки букв алфавита
+    - cron: "30 9 * * *"   # 14:30 по Алматы — бесплатный голос обновился в 13:00
   workflow_dispatch:
     inputs:
       ids:
@@ -28,7 +28,7 @@ jobs:
     env:
       GH_TOKEN: ${{ github.token }}
       TAG: tamra-dua
-      BATCH: "2"
+      BATCH: "1"   # ~6 фраз голоса на дуа; бесплатно 10 фраз в день на модель и ключ
       COUNT: "10"
     steps:
       - uses: actions/checkout@v4
@@ -63,8 +63,14 @@ jobs:
           curl -fsSL -o brand/fonts/Nunito.ttf "https://github.com/google/fonts/raw/main/ofl/nunito/Nunito%5Bwght%5D.ttf" || echo "Nunito не скачался"
           curl -fsSL -o brand/fonts/NotoNaskhArabic.ttf "https://github.com/google/fonts/raw/main/ofl/notonaskharabic/NotoNaskhArabic%5Bwght%5D.ttf" || echo "арабский шрифт не скачался"
           pip install Pillow==10.4.0
-          mkdir -p out/cues
+          mkdir -p out/cues out/dua_01_work
           gh release download "$TAG" -p dua_cues.tar.gz -D /tmp 2>/dev/null && tar -xzf /tmp/dua_cues.tar.gz -C out/cues || echo "общих фраз ещё нет"
+          # голос пробы (ветка dua-trial-out): общие фразы и дуа №1 — без новых запросов
+          if git fetch -q origin dua-trial-out 2>/dev/null; then
+            mkdir -p /tmp/prev && git archive origin/dua-trial-out | tar -x -C /tmp/prev
+            cp -n /tmp/prev/cues/*.wav out/cues/ 2>/dev/null || true
+            cp -n /tmp/prev/dua_01_work/*.wav out/dua_01_work/ 2>/dev/null || true
+          fi
       - name: Собрать и положить в релиз
         if: steps.todo.outputs.ids != ''
         env:
