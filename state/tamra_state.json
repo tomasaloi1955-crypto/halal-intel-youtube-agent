@@ -249,7 +249,37 @@
   ],
   "drafts": [],
   "pending": [],
-  "queue": [],
+  "queue": [
+    {
+      "id": "20270101_030023_d44b",
+      "kind": "lesson",
+      "day": null,
+      "texts": {
+        "hook": "Сложение с переходом",
+        "title": "Сложение через десяток за минуту для детей в школе Tamra",
+        "caption": "Учимся быстро складывать числа с переходом через десяток. Простой и понятный метод для детей.\n\nВедёт Хадижа, учительница Tamra School.\nПодпишитесь на канал: каждый день новый урок.\n\n👉 Неделя бесплатно в боте школы:\nhttps://t.me/Tolibatulgilm_bot",
+        "hashtags": [
+          "#математика",
+          "#учеба",
+          "#дети",
+          "#Tamra",
+          "#tamraschool",
+          "#урокзаминуту",
+          "#онлайншкола"
+        ],
+        "subtitles": []
+      },
+      "video_file_id": "BAACAgIAAxkDAAIBHWs3Fwm9Dwv4rTBi65UAAZlBlbu6QQACYrsAAkS6uEmLzxKFiZcqED0E",
+      "media": [],
+      "notes": [],
+      "lesson": {
+        "rubric": "minute",
+        "subject": "math",
+        "topic": "Сложение с переходом через десяток"
+      },
+      "slot": "2027-01-01"
+    }
+  ],
   "publish_hour": 19,
   "last_publish_date": "2026-12-31",
   "last_fail_notice": "2026-10-19",
@@ -261,16 +291,16 @@
   },
   "lessons": {
     "cursor": {
-      "n": 16,
-      "minute": 8,
-      "math": 2,
+      "n": 17,
+      "minute": 9,
+      "math": 3,
       "puzzle": 4,
       "russian": 2,
       "parents": 4,
       "english": 2,
       "arabic": 2
     },
-    "last_date": "2026-12-31"
+    "last_date": "2027-01-01"
   },
   "meta_refresh_check": "2027-01-01",
   "essays": {
@@ -287,8 +317,32 @@
     "last_try": null
   },
   "facts": {
-    "cursor": 0,
-    "done": {},
-    "pending": []
+    "cursor": 1,
+    "done": {
+      "2027-01-01T10": "build"
+    },
+    "pending": [
+      {
+        "id": "fact_20270101_030130_c1ee",
+        "kind": "fact",
+        "day": null,
+        "fact": "moon",
+        "slot": "2027-01-01T10:00:00+05:00",
+        "texts": {
+          "hook": "А ты знал? На Луне ты весил бы в 6 раз меньше!",
+          "title": "А ты знал? На Луне ты весил бы в 6 раз меньше!",
+          "caption": "А ты знал? На Луне ты весил бы в 6 раз меньше!\n\nКаждый день интересные факты и уроки от школы Tamra.",
+          "hashtags": [
+            "#аТыЗнал",
+            "#tamraschool",
+            "#физика",
+            "#детям",
+            "#shorts"
+          ],
+          "subtitles": []
+        },
+        "video_file_id": "BAACAgIAAxkDAAIBIGs3FyNqYzwAAT4AASNw7FD40-JmKPMAAmO7AAJEurhJjkwhXI1AGrU9BA"
+      }
+    ]
   }
 }
