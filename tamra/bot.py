@@ -1096,6 +1096,104 @@ def maybe_post_letter(st):
             send(chat, "🎉 Серия «Арабский алфавит» закончена: вышли все 28 букв.")
 
 
+# ── серия «Учим дуа» (tamra/dua.py) ──────────────────────────────────────
+# Дуа для детей: «Послушай» → «Теперь повтори» по частям → целиком → смысл. Ролики собирает заранее
+# workflow tamra_dua_build.yml в релиз «tamra-dua» (dua_NN.mp4 + dua_NN.mp4.texts.json).
+# Слоты TAMRA_DUA_SLOTS — «день:час» через запятую (3:13,6:10 — чт 13:00 и вс 10:00 по Алматы).
+# За TAMRA_DUA_LEAD часов до слота бот присылает ролик превью с кнопкой «❌ Не выпускать»;
+# в слот выкладывает на все площадки. Дуа идут по кругу 1…TAMRA_DUA_COUNT.
+
+def _dua_url(name):
+    repo = os.getenv("GITHUB_REPOSITORY") or "tomasaloi1955-crypto/halal-intel-youtube-agent"
+    return f"https://github.com/{repo}/releases/download/{os.getenv('TAMRA_DUA_RELEASE', 'tamra-dua')}/{name}"
+
+
+def _dua_slots(now):
+    out = []
+    for x in os.getenv("TAMRA_DUA_SLOTS", "3:13,6:10").split(","):
+        if ":" in x:
+            wd, h = (int(v) for v in x.split(":"))
+            if now.weekday() == wd:
+                out.append(now.replace(hour=h, minute=0, second=0, microsecond=0))
+    return out
+
+
+def maybe_post_dua(st):
+    if os.getenv("TAMRA_DUA", "off").lower() not in ("on", "1", "true", "yes"):
+        return
+    chat = os.getenv("TAMRA_TG_CHAT_ID", "").strip() or st.get("owner")
+    if not chat:
+        return
+    ds = st.setdefault("dua", {"next": 1, "pending": None, "done": [], "posted": []})
+    now = datetime.now(_tz())
+    today = now.date().isoformat()
+    if today < os.getenv("TAMRA_DUA_START", ""):
+        return
+    lead = int(os.getenv("TAMRA_DUA_LEAD", "2"))
+    count = int(os.getenv("TAMRA_DUA_COUNT", "10"))
+    # 1) превью заранее
+    for slot in _dua_slots(now):
+        key = slot.isoformat()
+        if key in ds["done"] or now < slot - timedelta(hours=lead) or now >= slot or ds.get("pending"):
+            continue
+        hour_key = now.strftime("%Y-%m-%dT%H")
+        if ds.get("last_try") == hour_key:  # ролика ещё нет в релизе — пробуем раз в час
+            continue
+        ds["last_try"] = hour_key
+        n = (ds["next"] - 1) % count + 1
+        d = {"id": f"dua_{n:02d}_{now.strftime('%Y%m%d_%H')}", "kind": "ad", "day": None,
+             "slot": key, "n": n}
+        out = os.path.join(WORK, d["id"], "ad.mp4")
+        try:
+            os.makedirs(os.path.dirname(out), exist_ok=True)
+            r = requests.get(_dua_url(f"dua_{n:02d}.mp4.texts.json"), timeout=60)
+            r.raise_for_status()
+            d["texts"] = r.json()["tamra"]
+            r = requests.get(_dua_url(f"dua_{n:02d}.mp4"), timeout=300)
+            r.raise_for_status()
+            with open(out, "wb") as f:
+                f.write(r.content)
+        except Exception as e:
+            print(f"[TAMRA] дуа {n}: ролика нет ({e})")
+            if ds.get("missing_notice") != today:
+                ds["missing_notice"] = today
+                send(chat, f"🔴 Ролик дуа №{n} ещё не собран — попробую ещё раз через час.")
+            continue
+        ds["done"] = (ds["done"] + [key])[-20:]
+        with open(out, "rb") as f:
+            res = api("sendVideo", chat_id=chat, supports_streaming=True, width=1080, height=1920,
+                caption=(f"🤲 Учим дуа · №{n}\nВыйдет сегодня в {slot.hour}:00.\n"
+                         f"YouTube: {d['texts']['title']}")[:1024],
+                reply_markup={"inline_keyboard": [[{"text": "❌ Не выпускать",
+                                                    "callback_data": f"ddel:{d['id']}"}]]},
+                files={"video": ("tamra_dua.mp4", f, "video/mp4")})
+        if res.get("ok"):  # смена бота может закончиться до слота — ролик возьмём из Telegram
+            d["video_file_id"] = res["result"]["video"]["file_id"]
+        ds["pending"] = d
+        save_state(st)
+    # 2) выпустить в свой час
+    d = ds.get("pending")
+    if d and now >= datetime.fromisoformat(d["slot"]):
+        ds["pending"] = None
+        save_state(st)
+        if publish_now(st, chat, d):
+            ds["next"] = d["n"] % count + 1
+            ds["posted"] = (ds["posted"] + [{"n": d["n"], "date": today}])[-50:]
+            save_state(st)
+
+
+def dua_callback(st, chat, draft_id):
+    ds = st.setdefault("dua", {"next": 1, "pending": None, "done": [], "posted": []})
+    d = ds.get("pending")
+    if not d or d["id"] != draft_id:
+        send(chat, "Это дуа уже вышло или убрано.")
+        return
+    ds["pending"] = None
+    ds["next"] = d["n"] % int(os.getenv("TAMRA_DUA_COUNT", "10")) + 1  # в следующий слот — следующее
+    shutil.rmtree(os.path.join(WORK, d["id"]), ignore_errors=True)
+    send(chat, f"❌ Дуа №{d['n']} не выйдет. В следующий раз выйдет №{ds['next']}.")
+
+
 def post_now(st, chat, file_id, ext, body):
     draft_id = datetime.now(timezone.utc).strftime("%Y%m%d_%H%M%S_") + uuid.uuid4().hex[:4]
     workdir = os.path.join(WORK, draft_id)
@@ -1273,6 +1371,9 @@ def handle_callback(st, cq):
     if action in ("fredo", "fdel"):  # «А ты знал?»
         fact_callback(st, chat, action, draft_id)
         return
+    if action == "ddel":  # «Учим дуа»
+        dua_callback(st, chat, draft_id)
+        return
     d = _find_draft(st, draft_id or None)
     if not d:
         queued = next((x for x in st["queue"] if x["id"] == draft_id), None)
@@ -1355,7 +1456,7 @@ def make_lesson(st, chat):
     workdir = os.path.join(WORK, draft_id)
     cursor = dict(ls["cursor"])
     try:
-        video, script, texts = lessons.make(cursor, workdir)
+        video, script, texts = lessons.make(cursor, workdir, datetime.now(_tz()).weekday())
     except Exception as e:
         print(f"[TAMRA] Урок не собрался: {e}")
         ls["cursor"] = cursor  # тема с ошибкой пропускается, иначе застряли бы на ней
@@ -1397,7 +1498,7 @@ def maybe_make_lesson(st):
     days = {int(x) for x in os.getenv("TAMRA_LESSON_DAYS", "0,2,4,6").split(",") if x.strip()}
     if now.weekday() not in days or now.hour < int(os.getenv("TAMRA_LESSON_HOUR", "10")):
         return
-    if _essay_today(now):  # в день «Минусов школы» вместо урока выходит история
+    if _essay_today(now) and not _essay_hour():  # история в слот 19:00 вместо урока
         return
     ls = st["lessons"]
     today = now.date().isoformat()
@@ -1422,6 +1523,12 @@ def maybe_make_lesson(st):
 
 def _essay_on():
     return os.getenv("TAMRA_ESSAYS", "off").lower() in ("on", "1", "true", "yes")
+
+
+def _essay_hour():
+    """TAMRA_ESSAY_HOUR — своё время выхода истории (тогда урок в 19:00 в этот день тоже выходит)."""
+    v = os.getenv("TAMRA_ESSAY_HOUR", "").strip()
+    return int(v) if v else None
 
 
 def _essay_today(now):
@@ -1466,9 +1573,16 @@ def make_essay(st, chat):
     d = {"id": draft_id, "kind": "essay", "day": None, "texts": texts,
          "video_file_id": res["result"]["video"]["file_id"], "media": [], "notes": [],
          "essay": ep["id"]}
+    hour = _essay_hour()
+    if hour is not None:  # выйдет сама в свой час мимо общей очереди
+        now = datetime.now(_tz())
+        d["publish_at"] = now.replace(hour=hour, minute=0, second=0, microsecond=0).isoformat()
     st["drafts"].append(d)
     send(chat, "Подпись (для копирования):\n\n" + writer.full_caption(texts))
-    enqueue(st, chat, d)  # сам встаёт первым в очередь; «❌ Не выпускать» под превью убирает его
+    if hour is None:
+        enqueue(st, chat, d)  # сам встаёт первым в очередь; «❌ Не выпускать» под превью убирает его
+    else:
+        send(chat, f"📉 История выйдет сегодня в {hour}:00. Не нужна — «❌ Не выпускать».")
     return True
 
 
@@ -1477,6 +1591,11 @@ def maybe_make_essay(st):
     if not chat:
         return
     now = datetime.now(_tz())
+    for d in [x for x in st["drafts"] if x.get("kind") == "essay" and x.get("publish_at")]:
+        if now >= datetime.fromisoformat(d["publish_at"]):
+            st["drafts"] = [x for x in st["drafts"] if x["id"] != d["id"]]  # второй раз не выйдет
+            save_state(st)
+            publish_now(st, chat, d)
     if not _essay_today(now) or now.hour < int(os.getenv("TAMRA_LESSON_HOUR", "10")):
         return
     es = st["essays"]
@@ -1594,6 +1713,8 @@ def maybe_facts(st):
     slots = sorted(int(x) for x in os.getenv("TAMRA_FACT_SLOTS", "10,15").split(",") if x.strip())
     lead = int(os.getenv("TAMRA_FACT_LEAD", "2"))
     skip_days = {int(x) for x in os.getenv("TAMRA_FACT_YT_SKIP_DAYS", "0,2,5").split(",") if x.strip()}
+    # в эти дни факты вовсе без YouTube (вс 10:00 — дуа, лимит загрузок общий)
+    skip_all = {int(x) for x in os.getenv("TAMRA_FACT_YT_SKIP_ALL_DAYS", "").split(",") if x.strip()}
     # 1) собрать заранее
     for h in slots:
         key = f"{today}T{h:02d}"
@@ -1611,7 +1732,8 @@ def maybe_facts(st):
             continue
         fs["pending"].remove(d)
         first = int(slot.hour) == slots[0]
-        skip = ("YouTube",) if (slot.weekday() in skip_days and not first) else ()
+        skip = ("YouTube",) if ((slot.weekday() in skip_days and not first)
+                                or slot.weekday() in skip_all) else ()
         save_state(st)
         publish_now(st, chat, d, skip=skip)
     # старые отметки не копим
@@ -1649,6 +1771,7 @@ def poll_once():
     maybe_post_ad(st)
     save_state(st)
     maybe_post_letter(st)
+    maybe_post_dua(st)
     maybe_facts(st)
     save_state(st)
     publish_due(st)
@@ -1668,6 +1791,7 @@ def poll_loop():
             maybe_make_lesson(st)
             maybe_post_ad(st)
             maybe_post_letter(st)
+            maybe_post_dua(st)
             maybe_facts(st)
             publish_due(st)
             save_state(st)

@@ -1,16 +1,10 @@
-name: Tamra «Учим дуа» — пробный ролик
+name: Tamra — пробы (дуа и уроки по предметам)
 
-# Проба серии «Учим дуа» (tamra/dua.py). Запускается пушем в ветку dua-trial или вручную.
-# Готовый mp4 кладёт в ветку dua-trial-out. Ничего не публикует.
+# Пробы новых роликов: дуа (tamra/dua.py) и уроки новых предметов (tamra/lessons.py).
+# Запускается пушем в ветку dua-trial. Готовые mp4 кладёт в ветку dua-trial-out. Ничего не публикует.
 on:
   push:
     branches: [dua-trial]
-  workflow_dispatch:
-    inputs:
-      ids:
-        description: "id дуа через запятую"
-        required: false
-        default: "ilm"
 
 permissions:
   contents: write
@@ -18,34 +12,60 @@ permissions:
 jobs:
   build:
     runs-on: ubuntu-latest
-    timeout-minutes: 40
+    timeout-minutes: 60
+    env:
+      DUAS: "1"
+      LESSONS: "minute:chemistry,minute:biology,minute:physics,minute:chinese"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
         with:
           python-version: "3.11"
-      - name: ffmpeg и арабская вёрстка
-        run: sudo apt-get update && sudo apt-get install -y ffmpeg libfribidi0 libraqm0
+      - name: ffmpeg, арабская вёрстка, китайский шрифт
+        run: sudo apt-get update && sudo apt-get install -y ffmpeg libfribidi0 libraqm0 fonts-noto-cjk fonts-noto-color-emoji
       - name: Шрифты и зависимости
         run: |
           curl -fsSL -o brand/fonts/Nunito.ttf "https://github.com/google/fonts/raw/main/ofl/nunito/Nunito%5Bwght%5D.ttf" || echo "Nunito не скачался"
           curl -fsSL -o brand/fonts/NotoNaskhArabic.ttf "https://github.com/google/fonts/raw/main/ofl/notonaskharabic/NotoNaskhArabic%5Bwght%5D.ttf" || echo "арабский шрифт не скачался"
-          pip install Pillow==10.4.0
-      - name: Голос прошлой пробы (чтобы не тратить запросы к голосу заново)
+          pip install Pillow==10.4.0 requests
+      - name: Голос прошлой пробы дуа (чтобы не тратить запросы заново)
         run: |
-          git fetch -q origin dua-trial-out && git archive origin/dua-trial-out | tar -x -C /tmp && mkdir -p out \
-            && cp -r /tmp/dua_* out/ 2>/dev/null || echo "прошлой пробы нет"
-          rm -f out/dua_*/v_meaning.wav   # фраза о смысле изменилась
-      - name: Собрать
+          mkdir -p out/cues out/dua_01_work /tmp/prev
+          git fetch -q origin dua-trial-out && git archive origin/dua-trial-out | tar -x -C /tmp/prev || true
+          src=$(ls -d /tmp/prev/dua_ilm /tmp/prev/dua_01_work 2>/dev/null | head -1)
+          if [ -n "$src" ]; then
+            for k in listen repeat again whole outro; do cp "$src/v_$k.wav" out/cues/ 2>/dev/null || true; done
+            for k in intro p0 p1 p2 full meaning; do cp "$src/v_$k.wav" out/dua_01_work/ 2>/dev/null || true; done
+          fi
+          cp /tmp/prev/cues/*.wav out/cues/ 2>/dev/null || true
+          ls out/cues out/dua_01_work
+      - name: Дуа
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_TTS_API_KEY: ${{ secrets.GEMINI_TTS_API_KEY }}
           TAMRA_GEMINI_API_KEY: ${{ secrets.TAMRA_GEMINI_API_KEY }}
-        run: python -m tamra.dua --out out --ids "${{ inputs.ids || 'ilm' }}"
+        run: python -m tamra.dua --out out --ids "$DUAS"
+      - name: Уроки
+        continue-on-error: true
+        env:
+          GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
+          GEMINI_TTS_API_KEY: ${{ secrets.GEMINI_TTS_API_KEY }}
+          TAMRA_GEMINI_API_KEY: ${{ secrets.TAMRA_GEMINI_API_KEY }}
+        run: |
+          for item in $(echo "$LESSONS" | tr ',' ' '); do
+            python -m tamra.lessons --out out/lessons --plan "$item" || echo "::warning::$item не собрался"
+            for f in out/lessons/1_*.mp4; do [ -f "$f" ] && mv "$f" "out/lessons/${item/:/_}.mp4"; done
+            for f in out/lessons/1_*.mp4.texts.json; do [ -f "$f" ] && mv "$f" "out/lessons/${item/:/_}.texts.json"; done
+            for d in out/lessons/1_*/; do [ -d "$d" ] && mv "$d" "out/lessons/${item/:/_}_work"; done
+          done
       - name: В ветку dua-trial-out
         run: |
           mkdir /tmp/pub && cp out/*.mp4 out/*.texts.json /tmp/pub/
-          for d in out/dua_*/; do n=$(basename "$d"); mkdir -p /tmp/pub/$n; cp "$d"/v_*.wav /tmp/pub/$n/ 2>/dev/null || true; done
+          mkdir -p /tmp/pub/cues /tmp/pub/dua_01_work /tmp/pub/lessons
+          cp out/cues/*.wav /tmp/pub/cues/ || true
+          cp out/dua_01_work/v_*.wav /tmp/pub/dua_01_work/ || true
+          cp out/lessons/*.mp4 out/lessons/*.json /tmp/pub/lessons/ 2>/dev/null || true
+          for d in out/lessons/*_work; do [ -f "$d/script.json" ] && cp "$d/script.json" "/tmp/pub/lessons/$(basename $d).script.json"; done
           cd /tmp/pub && git init -q -b dua-trial-out && git add -A
-          git -c user.name=tamra-bot -c user.email=actions@github.com commit -qm "dua trial ${{ github.sha }}"
+          git -c user.name=tamra-bot -c user.email=actions@github.com commit -qm "trial ${{ github.sha }}"
           git push -f "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" dua-trial-out
