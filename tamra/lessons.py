@@ -96,6 +96,8 @@ def _prompt(rubric, subject, topic, teacher):
 
 Правила:
 - Говори просто, тепло, на «ты», как с ребёнком 7–11 лет. Фраза — до 16 слов.
+- Первая сцена — крючок: удивительный вопрос или факт по теме, чтобы ребёнок досмотрел
+  («А ты знал, что…?», «Почему…?»). Дальше каждая сцена — новая картинка или пример.
 - Вся середина вместе — 30–40 секунд речи (примерно 75–100 слов), чтобы ролик с началом
   и концом уложился в минуту.
 - Школу в середине не упоминай: о ней скажут в конце.
@@ -139,6 +141,21 @@ def _prompt(rubric, subject, topic, teacher):
 показывай сценой letter с правильными огласовками. Только буквы, слоги и простые слова
 (не цитаты). В say арабские слоги пиши арабскими буквами с огласовками, чтобы их верно
 произнёс голос."""
+    elif subject in ("chemistry", "biology", "physics"):
+        task = """Это урок естественных наук. Объясни явление на примере из жизни ребёнка
+(кухня, двор, пустыня, финиковая пальма, верблюд). Только проверенные школьные факты, без
+выдуманных чисел: если называешь число — только общеизвестное (100 градусов, 206 костей).
+Если не уверен в числе — не называй его вовсе. Сравнения должны быть верными по науке
+(притяжение Земли — не магнит и не щит). Все подписи на экране должны совпадать со словами.
+Никаких опытов с огнём, кислотами, электричеством из розетки, бытовой химией и лекарствами —
+не предлагай ребёнку ничего повторять дома, кроме совсем безопасного (вода, соль, лёд, бумага).
+В конце вопрос зрителю (question) на понимание, а не на число, и ответ (answer)."""
+    elif subject == "chinese":
+        task = """Это урок китайского для начинающих (путунхуа). Китайские слова в say пиши
+иероглифами (их прочтёт голос), объяснение — по-русски. На экране: сцена big, где text —
+иероглифы, а sub — пиньинь с тонами и перевод, например {"type": "big", "text": "你好",
+"sub": "nǐ hǎo — привет"}. 2–3 слова или иероглифа за урок, каждое повтори дважды.
+Только простые бытовые слова, без религиозных и политических тем."""
     elif subject == "english":
         task = """Это урок английского. Английские слова в say пиши латиницей (их прочтёт
 английский голос), объяснение — по-русски. 2–3 примера на экране."""
@@ -312,7 +329,39 @@ def _validate(raw, rubric=""):
     }
 
 
+FACT_CHECK_SUBJECTS = ("chemistry", "biology", "physics", "chinese")
+
+
+def _fact_check(script, subject):
+    """Вторая нейросеть-«строгий учитель» проверяет точность фактов. None — всё верно."""
+    subj = lesson_topics.TEACHERS[subject][1]
+    lines = "\n".join(f"- говорит: {sc['say']} | на экране: {json.dumps(sc['show'], ensure_ascii=False)}"
+                      for sc in script["scenes"])
+    prompt = f"""Ты строгий учитель предмета «{subj}» и научный редактор детских роликов.
+Проверь сценарий короткого урока для детей 7–11 лет на тему «{script['topic']}».
+Ищи: фактические и научные ошибки, неверные или сомнительные числа, вводящие в заблуждение
+сравнения, расхождения между словами и надписью на экране, опасные советы. Для китайского —
+ошибки в иероглифах, пиньине, тонах и переводе. Простые упрощения для детей допустимы, если
+они не ложны.
+СЦЕНАРИЙ:
+{lines}
+Не придирайся к допустимым вариантам записи: изменение тонов 不 и 一 можно писать и по словарю,
+и по произношению; нейтральный тон — с пометкой или без. Отмечай только настоящие ошибки.
+Верни ТОЛЬКО JSON: {{"ok": true или false, "problems": ["коротко, что не так и как верно"]}}"""
+    try:
+        res = _gemini_text(prompt)
+    except Exception as e:
+        return f"проверка фактов не ответила: {str(e)[:120]}"
+    if not res:
+        return "проверка фактов не ответила"
+    if res.get("ok") and not res.get("problems"):
+        return None
+    return "; ".join(str(p) for p in (res.get("problems") or ["проверка не прошла"]))[:600]
+
+
 def write_script(rubric, subject, topic, attempts=3):
+    if subject in FACT_CHECK_SUBJECTS:
+        attempts = max(attempts, 4)
     teacher = lesson_topics.TEACHERS[subject]
     prompt = _prompt(rubric, subject, topic, teacher)
     last = ""
@@ -342,6 +391,12 @@ def write_script(rubric, subject, topic, attempts=3):
             continue
         script.update(rubric=rubric, subject=subject, topic=topic,
                       teacher=teacher[0], subject_title=teacher[1])
+        if subject in FACT_CHECK_SUBJECTS:
+            err = _fact_check(script, subject)
+            if err:
+                last = "научный редактор нашёл ошибки: " + err
+                print(f"[LESSON] {last}")
+                continue
         return script
     raise RuntimeError(f"сценарий не получился за {attempts} попытки: {last}")
 
@@ -460,12 +515,21 @@ FONT_AR = _font_file([os.path.join("brand", "fonts", "NotoNaskhArabic.ttf"),
                       "/usr/share/fonts/truetype/noto/NotoNaskhArabic-Bold.ttf",
                       "/usr/share/fonts/truetype/freefont/FreeSerifBold.ttf",
                       "/usr/share/fonts/truetype/dejavu/DejaVuSans-Bold.ttf"])
+# Китайский: весь ролик рисуется шрифтом Noto Sans CJK (в нём есть и кириллица, и латиница),
+# иначе иероглифы вышли бы квадратиками. Включается в build для subject == "chinese".
+FONT_CJK = _font_file(["/usr/share/fonts/opentype/noto/NotoSansCJK-Bold.ttc",
+                       "/usr/share/fonts/noto-cjk/NotoSansCJK-Bold.ttc"])
+CJK_MODE = False
 _fc = {}
 
 
 def font(size, weight="ExtraBold", arabic=False):
-    k = (size, weight, arabic)
+    cjk = CJK_MODE and not arabic and FONT_CJK
+    k = (size, weight, arabic, bool(cjk))
     if k not in _fc:
+        if cjk:
+            _fc[k] = ImageFont.truetype(FONT_CJK, size, index=2)  # 2 — упрощённый китайский (SC)
+            return _fc[k]
         f = ImageFont.truetype(FONT_AR if arabic else FONT_MAIN, size)
         try:
             f.set_variation_by_name("Bold" if arabic else weight)
@@ -914,6 +978,8 @@ def subtitle_img(text):
 
 def build(script, workdir, out_path):
     """Сценарий → mp4. Возвращает путь к ролику и длину в секундах."""
+    global CJK_MODE
+    CJK_MODE = script.get("subject") == "chinese"
     os.makedirs(workdir, exist_ok=True)
     tail = f" Я {script['teacher']}, учительница школы Tamra."
     intro = {"say": GREETING_SHOW + tail, "speak": GREETING_SAY + tail,
@@ -1023,9 +1089,10 @@ def texts_for(script):
             "hashtags": tags[:10], "subtitles": []}
 
 
-def make(cursor, workdir):
-    """Следующий выпуск по кругу → (mp4, script, texts). cursor меняется на месте."""
-    rubric, subject, topic = lesson_topics.next_lesson(cursor)
+def make(cursor, workdir, weekday=None):
+    """Следующий выпуск по кругу → (mp4, script, texts). cursor меняется на месте.
+    weekday — день недели (0 = пн): с TAMRA_LESSON_WEEK предмет берётся по дню."""
+    rubric, subject, topic = lesson_topics.next_lesson(cursor, weekday)
     print(f"[LESSON] {rubric} · {subject} · {topic}")
     script = write_script(rubric, subject, topic)
     os.makedirs(workdir, exist_ok=True)
