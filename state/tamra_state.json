@@ -264,6 +264,19 @@
         "Telegram": "✅ https://t.me/tamra_school/1522"
       },
       "now": true
+    },
+    {
+      "day": null,
+      "date": "2027-01-01",
+      "hook": "А ты знал? Как узнать чётное число",
+      "results": {
+        "Instagram": "✅ выйдет через пару минут (@finik.academia)",
+        "YouTube": "⏭ пропущено сегодня",
+        "Threads": "⏭ не настроено (нет ключей)",
+        "TikTok": "✅ выйдет через пару минут (@tamra.school)",
+        "Telegram": "✅ https://t.me/tamra_school/1523"
+      },
+      "now": true
     }
   ],
   "stock_used": [
@@ -369,28 +382,6 @@
       "2027-01-01T10": "build",
       "2027-01-01T15": "build"
     },
-    "pending": [
-      {
-        "id": "fact_20270101_080033_dcbb",
-        "kind": "fact",
-        "day": null,
-        "fact": "even",
-        "slot": "2027-01-01T15:00:00+05:00",
-        "texts": {
-          "hook": "А ты знал? Как узнать чётное число",
-          "title": "А ты знал? Как узнать чётное число",
-          "caption": "А ты знал? Как узнать чётное число\n\nКаждый день интересные факты и уроки от школы Tamra.",
-          "hashtags": [
-            "#аТыЗнал",
-            "#tamraschool",
-            "#математика",
-            "#детям",
-            "#shorts"
-          ],
-          "subtitles": []
-        },
-        "video_file_id": "BAACAgIAAxkDAAIBJ2s3XUGLIs9cVfWpHjfLWE53nM0cAAJspgACRLrASTN8zNh98oC_PQQ"
-      }
-    ]
+    "pending": []
   }
 }
