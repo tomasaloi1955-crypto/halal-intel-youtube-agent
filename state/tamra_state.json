@@ -238,6 +238,19 @@
         "TikTok": "✅ выйдет через пару минут (@tamra.school)",
         "Telegram": "✅ https://t.me/tamra_school/1518"
       }
+    },
+    {
+      "day": null,
+      "date": "2027-01-01",
+      "hook": "А ты знал? На Луне ты весил бы в 6 раз меньше!",
+      "results": {
+        "Instagram": "✅ выйдет через пару минут (@finik.academia)",
+        "YouTube": "✅ https://youtube.com/shorts/es8g_ntSmQY",
+        "Threads": "⏭ не настроено (нет ключей)",
+        "TikTok": "✅ выйдет через пару минут (@tamra.school)",
+        "Telegram": "✅ https://t.me/tamra_school/1520"
+      },
+      "now": true
     }
   ],
   "stock_used": [
@@ -321,28 +334,6 @@
     "done": {
       "2027-01-01T10": "build"
     },
-    "pending": [
-      {
-        "id": "fact_20270101_030130_c1ee",
-        "kind": "fact",
-        "day": null,
-        "fact": "moon",
-        "slot": "2027-01-01T10:00:00+05:00",
-        "texts": {
-          "hook": "А ты знал? На Луне ты весил бы в 6 раз меньше!",
-          "title": "А ты знал? На Луне ты весил бы в 6 раз меньше!",
-          "caption": "А ты знал? На Луне ты весил бы в 6 раз меньше!\n\nКаждый день интересные факты и уроки от школы Tamra.",
-          "hashtags": [
-            "#аТыЗнал",
-            "#tamraschool",
-            "#физика",
-            "#детям",
-            "#shorts"
-          ],
-          "subtitles": []
-        },
-        "video_file_id": "BAACAgIAAxkDAAIBIGs3FyNqYzwAAT4AASNw7FD40-JmKPMAAmO7AAJEurhJjkwhXI1AGrU9BA"
-      }
-    ]
+    "pending": []
   }
 }
