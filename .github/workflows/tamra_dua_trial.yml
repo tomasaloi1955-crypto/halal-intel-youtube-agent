@@ -31,6 +31,11 @@ jobs:
           curl -fsSL -o brand/fonts/Nunito.ttf "https://github.com/google/fonts/raw/main/ofl/nunito/Nunito%5Bwght%5D.ttf" || echo "Nunito не скачался"
           curl -fsSL -o brand/fonts/NotoNaskhArabic.ttf "https://github.com/google/fonts/raw/main/ofl/notonaskharabic/NotoNaskhArabic%5Bwght%5D.ttf" || echo "арабский шрифт не скачался"
           pip install Pillow==10.4.0
+      - name: Голос прошлой пробы (чтобы не тратить запросы к голосу заново)
+        run: |
+          git fetch -q origin dua-trial-out && git archive origin/dua-trial-out | tar -x -C /tmp && mkdir -p out \
+            && cp -r /tmp/dua_* out/ 2>/dev/null || echo "прошлой пробы нет"
+          rm -f out/dua_*/v_meaning.wav   # фраза о смысле изменилась
       - name: Собрать
         env:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}

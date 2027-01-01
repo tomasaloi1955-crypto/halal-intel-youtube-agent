@@ -53,10 +53,14 @@ DUAS = {
             ("عِلْمًا", "عِلْمَا", "ильма", "знания!"),
         ],
         "intro": "Ассаляму алейкум! Давай сегодня выучим дуа о знании.",
-        "meaning_say": "Это дуа из Корана. Оно значит: Господи, прибавь мне знания! Читай его перед учёбой.",
-        "hashtags": ["#дуа", "#дуадлядетей", "#исламдлядетей", "#раббизиднииильма", "#учимдуа"],
+        "meaning_say": "Это дуа из Корана: Господи, прибавь мне знания! Читай его перед учёбой.",
+        "hashtags": ["#дуа", "#дуадлядетей", "#исламдлядетей", "#раббизидниильма", "#учимдуа"],
     },
 }
+
+# Сколько раз ребёнок повторяет каждую часть: 1 — ролик ~50 с (шортсы держат внимание лучше
+# до минуты), 2 — ~85 с, для тех, кто учит наизусть.
+ROUNDS = int(os.getenv("TAMRA_DUA_ROUNDS", "1"))
 
 CUES = {
     "listen": "Послушай.",
@@ -109,16 +113,18 @@ def plan(dua, wd):
         say("repeat", CUES["repeat"], "repeat", gap=0.1, **p)
         pl = max(2.2, len(cl[f"p{i}"]) / SR * 1.6 + 1.0)
         pause("repeat", pl, **p)
-        say("again", CUES["again"], "listen", **p)
-        say(f"p{i}", speak, "listen", style=AR_STYLE, gap=0.2, ar_on=True, **p)
-        pause("repeat", pl, **p)
+        if ROUNDS > 1:
+            say("again", CUES["again"], "listen", **p)
+            say(f"p{i}", speak, "listen", style=AR_STYLE, gap=0.2, ar_on=True, **p)
+            pause("repeat", pl, **p)
     say("whole", CUES["whole"], "whole")
     say("full", dua["full_speak"], "whole", style=AR_STYLE, gap=0.4, ar_on=True)
     say("repeat", CUES["repeat"], "whole_rep", gap=0.1)
-    pl = max(3.5, len(cl["full"]) / SR * 1.5 + 1.2)
+    pl = max(3.5, len(cl["full"]) / SR * 1.2 + 0.8)
     pause("whole_rep", pl)
-    say("full", dua["full_speak"], "whole", style=AR_STYLE, gap=0.2, ar_on=True)
-    pause("whole_rep", pl)
+    if ROUNDS > 1:
+        say("full", dua["full_speak"], "whole", style=AR_STYLE, gap=0.2, ar_on=True)
+        pause("whole_rep", pl)
     say("meaning", dua["meaning_say"], "meaning", gap=0.5)
     say("outro", CUES["outro"], "outro", gap=0.2)
     total = t + 1.0
