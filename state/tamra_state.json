@@ -289,6 +289,19 @@
         "TikTok": "✅ выйдет через пару минут (@tamra.school)",
         "Telegram": "✅ https://t.me/tamra_school/1524"
       }
+    },
+    {
+      "day": null,
+      "date": "2027-01-02",
+      "hook": "А ты знал? Секрет таблицы на 9",
+      "results": {
+        "Instagram": "✅ выйдет через пару минут (@finik.academia)",
+        "YouTube": "⏭ пропущено сегодня",
+        "Threads": "⏭ не настроено (нет ключей)",
+        "TikTok": "✅ выйдет через пару минут (@tamra.school)",
+        "Telegram": "✅ https://t.me/tamra_school/1525"
+      },
+      "now": true
     }
   ],
   "stock_used": [
@@ -396,29 +409,7 @@
       "2027-01-02T10": "build",
       "2027-01-02T15": "build"
     },
-    "pending": [
-      {
-        "id": "fact_20270102_080018_6a52",
-        "kind": "fact",
-        "day": null,
-        "fact": "mult9",
-        "slot": "2027-01-02T15:00:00+05:00",
-        "texts": {
-          "hook": "А ты знал? Секрет таблицы на 9",
-          "title": "А ты знал? Секрет таблицы на 9",
-          "caption": "А ты знал? Секрет таблицы на 9\n\nКаждый день интересные факты и уроки от школы Tamra.",
-          "hashtags": [
-            "#аТыЗнал",
-            "#tamraschool",
-            "#математика",
-            "#детям",
-            "#shorts"
-          ],
-          "subtitles": []
-        },
-        "video_file_id": "BAACAgIAAxkDAAIBLGs4rrImQ_XoWGsNPzyHcgcHG9OYAALpoQACLPfISU5xTH7FAR2sPQQ"
-      }
-    ]
+    "pending": []
   },
   "dua": {
     "next": 1,
