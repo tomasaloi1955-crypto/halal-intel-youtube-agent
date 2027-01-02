@@ -300,7 +300,37 @@
   ],
   "drafts": [],
   "pending": [],
-  "queue": [],
+  "queue": [
+    {
+      "id": "20270102_090011_9634",
+      "kind": "lesson",
+      "day": null,
+      "texts": {
+        "hook": "Present Simple: буква S",
+        "title": "Когда добавлять букву S в Present Simple? Урок за минуту",
+        "caption": "Разбираем правило Present Simple для детей: когда нужно добавлять букву s к глаголам. Учим английский весело и просто.\n\nВедёт Марьям, учительница Tamra School.\nПодпишитесь на канал: каждый день новый урок.\n\n👉 Неделя бесплатно в боте школы:\nhttps://t.me/Tolibatulgilm_bot",
+        "hashtags": [
+          "#английский",
+          "#грамматика",
+          "#дети",
+          "#tamra",
+          "#tamraschool",
+          "#урокзаминуту",
+          "#онлайншкола"
+        ],
+        "subtitles": []
+      },
+      "video_file_id": "BAACAgIAAxkDAAIBLWs4vOsCSf6vgXO_5FD9d5PefmcWAAI2ogACLPfISU_MGzgtCfhGPQQ",
+      "media": [],
+      "notes": [],
+      "lesson": {
+        "rubric": "minute",
+        "subject": "english",
+        "topic": "Present Simple: когда добавлять -s"
+      },
+      "slot": "2027-01-02"
+    }
+  ],
   "publish_hour": 19,
   "last_publish_date": "2027-01-01",
   "last_fail_notice": "2026-10-19",
@@ -318,10 +348,10 @@
       "puzzle": 4,
       "russian": 2,
       "parents": 4,
-      "english": 2,
+      "english": 3,
       "arabic": 2
     },
-    "last_date": "2027-01-01"
+    "last_date": "2027-01-02"
   },
   "meta_refresh_check": "2027-01-02",
   "essays": {
