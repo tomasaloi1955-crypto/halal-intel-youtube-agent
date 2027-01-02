@@ -97,7 +97,8 @@ def _prompt(rubric, subject, topic, teacher):
 Правила:
 - Говори просто, тепло, на «ты», как с ребёнком 7–11 лет. Фраза — до 16 слов.
 - Первая сцена — крючок: удивительный вопрос или факт по теме, чтобы ребёнок досмотрел
-  («А ты знал, что…?», «Почему…?»). Дальше каждая сцена — новая картинка или пример.
+  («А ты знал, что…?», «Почему…?»), сцена big — не question: question в ролике один,
+  после объяснения и примеров. Дальше каждая сцена — новая картинка или пример.
 - Вся середина вместе — 60–80 секунд речи (примерно 140–190 слов): лучше чуть длиннее,
   но понятно (её слова 2 янв 2027: «удлинить ролики с понятным объяснением»).
 - Объясняй по шагам, как живой учитель у доски: сначала что мы делаем и зачем, потом правило
@@ -316,7 +317,8 @@ def _validate(raw, rubric=""):
     if len(scenes) < 4:
         raise ValueError(f"мало сцен: {len(scenes)}")
     types = [x["show"]["type"] for x in scenes]
-    if rubric == "minute" and "question" in types and types.index("question") < 5:
+    if rubric == "minute" and "question" in types and \
+            len(types) - 1 - types[::-1].index("question") < 5:
         raise ValueError("до вопроса нужно объяснение и 3 примера — вопрос слишком рано")
     if rubric == "puzzle" and ("question" not in types or "answer" not in types
                                or len(raw.get("check") or []) < 2):
@@ -389,7 +391,7 @@ def write_script(rubric, subject, topic, attempts=3):
                 print(f"[LESSON] {writer.__name__}: {str(e)[:200]}")
         if not raw:
             last = "нейросеть не ответила"
-            time.sleep(5)
+            time.sleep(20 * (i + 1))  # 503 «перегружено» у Gemini обычно проходит за минуту
             continue
         try:
             script = _validate(raw, rubric)
