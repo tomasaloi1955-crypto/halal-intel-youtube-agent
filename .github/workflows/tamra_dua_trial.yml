@@ -52,6 +52,7 @@ jobs:
           GEMINI_API_KEY: ${{ secrets.GEMINI_API_KEY }}
           GEMINI_TTS_API_KEY: ${{ secrets.GEMINI_TTS_API_KEY }}
           TAMRA_GEMINI_API_KEY: ${{ secrets.TAMRA_GEMINI_API_KEY }}
+          GROQ_API_KEY: ${{ secrets.GROQ_API_KEY }}
         run: |
           for item in $(echo "$LESSONS" | tr ',' ' '); do
             python -m tamra.lessons --out out/lessons --plan "$item" --topic "$TOPIC" || echo "::warning::$item не собрался"
