@@ -96,15 +96,18 @@ TOPICS = {
     "arabic": [
         "Буква алиф",
         "Буква ба и её точка",
-        "Буквы та и са: найди отличие",
-        "Буквы джим, ха и ха",
         "Огласовка фатха",
         "Огласовка кясра",
         "Огласовка дамма",
         "Сукун: знак без гласного",
         "Шадда: удвоение согласной",
         "Буквы, которые не соединяются со следующей",
-        "Буква мим в начале, середине и конце слова",
+        "Танвин: двойные огласовки",
+        "Долгие гласные: алиф, уау и йа",
+        "Как читать арабское слово по слогам",
+        "Арабские цифры от 1 до 5",
+        "Цвета по-арабски",
+        "Части тела по-арабски",
         "Солнечные и лунные буквы",
     ],
     "puzzle": [
@@ -195,9 +198,53 @@ TOPICS = {
 }
 
 
-def next_lesson(cursor, weekday=None):
-    """Следующий выпуск по кругу. cursor — dict из состояния, меняется на месте.
-    Возвращает (rubric, subject, topic)."""
+import re as _re
+
+# Темы не повторяются (её слова 2 янв 2027: «Пусть темы не повторяются»): урок дня не берёт тему,
+# похожую на то, что уже выходило — уроки, «А ты знал?», другие шортсы (заголовки из истории бота)
+# и темы из cursor["used"]. Похожесть — по общим корням слов (первые 4 буквы слов от 4 букв).
+_STOP = {"почему", "какой", "какая", "какие", "когда", "сколько", "чтобы", "урок", "задача",
+         "задачка", "правило", "ответ", "знал", "умножение", "буква", "буквы", "как", "что",
+         "это", "для", "детей", "tamra"}
+
+
+def _stems(text):
+    words = _re.findall(r"[а-яёa-z0-9]+", str(text).lower().replace("ё", "е"))
+    return {w[:4] for w in words if len(w) >= 4 and w not in _STOP}
+
+
+def similar(a, b):
+    sa, sb = _stems(a), _stems(b)
+    if not sa or not sb:
+        return False
+    common = sa & sb
+    return len(common) >= 2 or (len(common) == 1 and min(len(sa), len(sb)) == 1)
+
+
+def is_used(topic, avoid=(), cursor=None):
+    seen = list(avoid) + list((cursor or {}).get("used", []))
+    return any(similar(topic, x) for x in seen)
+
+
+def _pick(cursor, bank, avoid):
+    """Следующая ещё не бывшая тема банка (без повтора по кругу). None — банк закончился."""
+    topics = TOPICS[bank]
+    i = cursor.get(bank, 0)
+    while i < len(topics):
+        t = topics[i]
+        i += 1
+        if not is_used(t, avoid, cursor):
+            cursor[bank] = i
+            cursor.setdefault("used", []).append(t)
+            return t
+    cursor[bank] = i
+    return None
+
+
+def next_lesson(cursor, weekday=None, avoid=()):
+    """Следующий выпуск. cursor — dict из состояния, меняется на месте.
+    Возвращает (rubric, subject, topic); topic None — готовые темы предмета закончились
+    (тогда lessons.make просит нейросеть новую тему, не похожую на прежние)."""
     if WEEK and weekday is not None and len(WEEK) == 7:
         subject = WEEK[weekday]
         rubric, bank = "minute", subject
@@ -208,10 +255,7 @@ def next_lesson(cursor, weekday=None):
                 rubric, bank = "puzzle", "puzzle"
         elif subject == "parents":
             rubric = "parents"
-        i = cursor.get(bank, 0)
-        cursor[bank] = i + 1
-        topics = TOPICS[bank]
-        return rubric, subject, topics[i % len(topics)]
+        return rubric, subject, _pick(cursor, bank, avoid)
     n = cursor.get("n", 0)
     rubric = PLAN[n % len(PLAN)]
     cursor["n"] = n + 1
@@ -224,7 +268,4 @@ def next_lesson(cursor, weekday=None):
         subject, bank = "math", "puzzle"
     else:
         subject, bank = "parents", "parents"
-    i = cursor.get(bank, 0)
-    cursor[bank] = i + 1
-    topics = TOPICS[bank]
-    return rubric, subject, topics[i % len(topics)]
+    return rubric, subject, _pick(cursor, bank, avoid)

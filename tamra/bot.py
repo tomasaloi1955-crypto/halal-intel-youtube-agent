@@ -1456,7 +1456,18 @@ def make_lesson(st, chat):
     workdir = os.path.join(WORK, draft_id)
     cursor = dict(ls["cursor"])
     try:
-        video, script, texts = lessons.make(cursor, workdir, datetime.now(_tz()).weekday())
+        # темы не повторяются: всё, что уже выходило или стоит в очереди
+        avoid = ([h.get("hook") for h in st["history"] if h.get("hook")]
+                 + [d["texts"]["hook"] for d in st["queue"] + st["drafts"] if d.get("texts")]
+                 + [d.get("lesson", {}).get("topic") for d in st["queue"] + st["drafts"]
+                    if d.get("lesson")])
+        try:  # и темы «А ты знал?», которые выйдут в ближайшие недели
+            from tamra import facts_bank
+            avoid += [f["title"].replace("А ты знал?", "") for f in facts_bank.FACTS]
+        except Exception as e:
+            print(f"[TAMRA] банк фактов не прочитался: {e}")
+        video, script, texts = lessons.make(cursor, workdir, datetime.now(_tz()).weekday(),
+                                            [x for x in avoid if x])
     except Exception as e:
         print(f"[TAMRA] Урок не собрался: {e}")
         ls["cursor"] = cursor  # тема с ошибкой пропускается, иначе застряли бы на ней
