@@ -359,10 +359,11 @@
     "last_try": null
   },
   "facts": {
-    "cursor": 2,
+    "cursor": 3,
     "done": {
       "2027-01-01T10": "build",
-      "2027-01-01T15": "build"
+      "2027-01-01T15": "build",
+      "2027-01-02T10": "build"
     },
     "pending": []
   },
