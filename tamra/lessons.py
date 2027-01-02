@@ -91,15 +91,19 @@ def _prompt(rubric, subject, topic, teacher):
 Тема: «{topic}».
 
 Ролик уже начинается фразой «Ассаляму алейкум! Я {name}, учительница школы Tamra.» и
-заканчивается призывом попробовать школу — их НЕ пиши. Ты пишешь только середину: 6–9 сцен.
+заканчивается призывом попробовать школу — их НЕ пиши. Ты пишешь только середину: 10–14 сцен.
 Каждая сцена — одна фраза учительницы (say) и то, что в это время на экране (show).
 
 Правила:
 - Говори просто, тепло, на «ты», как с ребёнком 7–11 лет. Фраза — до 16 слов.
 - Первая сцена — крючок: удивительный вопрос или факт по теме, чтобы ребёнок досмотрел
   («А ты знал, что…?», «Почему…?»). Дальше каждая сцена — новая картинка или пример.
-- Вся середина вместе — 30–40 секунд речи (примерно 75–100 слов), чтобы ролик с началом
-  и концом уложился в минуту.
+- Вся середина вместе — 60–80 секунд речи (примерно 140–190 слов): лучше чуть длиннее,
+  но понятно (её слова 2 янв 2027: «удлинить ролики с понятным объяснением»).
+- Объясняй по шагам, как живой учитель у доски: сначала что мы делаем и зачем, потом правило
+  простыми словами, шаг за шагом. Не пропускай шаги и не прыгай от мысли к мысли.
+- Если есть приём или трюк (например, умножение на 9 на пальцах) — объясни, ПОЧЕМУ он
+  работает и как именно его делать: что загибаем, что считаем слева, что справа.
 - Школу в середине не упоминай: о ней скажут в конце.
 - Цифры в say пиши словами так, как их надо произнести («семь умножить на восемь»),
   а на экране (show) — цифрами («7 × 8 = 56»). Дроби на экране — через слэш: 3/4.
@@ -149,6 +153,7 @@ def _prompt(rubric, subject, topic, teacher):
 (притяжение Земли — не магнит и не щит). Все подписи на экране должны совпадать со словами.
 Никаких опытов с огнём, кислотами, электричеством из розетки, бытовой химией и лекарствами —
 не предлагай ребёнку ничего повторять дома, кроме совсем безопасного (вода, соль, лёд, бумага).
+Перед вопросом — 3 разных примера из жизни, каждый отдельной сценой.
 В конце вопрос зрителю (question) на понимание, а не на число, и ответ (answer)."""
     elif subject == "chinese":
         task = """Это урок китайского для начинающих (путунхуа). Китайские слова в say пиши
@@ -158,10 +163,13 @@ def _prompt(rubric, subject, topic, teacher):
 Только простые бытовые слова, без религиозных и политических тем."""
     elif subject == "english":
         task = """Это урок английского. Английские слова в say пиши латиницей (их прочтёт
-английский голос), объяснение — по-русски. 2–3 примера на экране."""
+английский голос), объяснение — по-русски. Объясни правило по шагам, потом 3 примера —
+каждый отдельной сценой, потом вопрос зрителю (question) и ответ (answer)."""
     else:
-        task = """Объясни правило на 2–3 понятных примерах, в конце дай один пример
-с вопросом зрителю (question) и ответом (answer)."""
+        task = """Объясни правило по шагам, потом покажи РОВНО 3 разобранных примера — каждый
+отдельной сценой (formula или big) и каждый проговори полностью, от условия до ответа.
+Только после трёх примеров — вопрос зрителю (question), потом ответ (answer) с коротким
+объяснением, как его получили."""
     return common + "\n" + task + """
 
 Верни ТОЛЬКО JSON:
@@ -308,11 +316,13 @@ def _validate(raw, rubric=""):
     if len(scenes) < 4:
         raise ValueError(f"мало сцен: {len(scenes)}")
     types = [x["show"]["type"] for x in scenes]
+    if rubric == "minute" and "question" in types and types.index("question") < 5:
+        raise ValueError("до вопроса нужно объяснение и 3 примера — вопрос слишком рано")
     if rubric == "puzzle" and ("question" not in types or "answer" not in types
                                or len(raw.get("check") or []) < 2):
         raise ValueError("в задачке нужны вопрос, ответ и хотя бы два действия в check")
     words = sum(len(s["say"].split()) for s in scenes)
-    if words > 125:
+    if words > 210:
         raise ValueError(f"слишком длинно: {words} слов")
     all_text = json.dumps(scenes, ensure_ascii=False)
     if FORBIDDEN.search(all_text):
@@ -329,7 +339,8 @@ def _validate(raw, rubric=""):
     }
 
 
-FACT_CHECK_SUBJECTS = ("chemistry", "biology", "physics", "chinese")
+FACT_CHECK_SUBJECTS = ("chemistry", "biology", "physics", "chinese", "math", "russian",
+                       "english", "arabic")
 
 
 def _fact_check(script, subject):
@@ -340,7 +351,9 @@ def _fact_check(script, subject):
     prompt = f"""Ты строгий учитель предмета «{subj}» и научный редактор детских роликов.
 Проверь сценарий короткого урока для детей 7–11 лет на тему «{script['topic']}».
 Ищи: фактические и научные ошибки, неверные или сомнительные числа, вводящие в заблуждение
-сравнения, расхождения между словами и надписью на экране, опасные советы. Для китайского —
+сравнения, расхождения между словами и надписью на экране, опасные советы, а также
+НЕПОНЯТНОЕ объяснение: пропущенный шаг, трюк без объяснения, как его делать, меньше трёх
+примеров до вопроса. Для китайского —
 ошибки в иероглифах, пиньине, тонах и переводе. Простые упрощения для детей допустимы, если
 они не ложны.
 СЦЕНАРИЙ:
@@ -360,7 +373,7 @@ def _fact_check(script, subject):
 
 
 def write_script(rubric, subject, topic, attempts=3):
-    if subject in FACT_CHECK_SUBJECTS:
+    if subject in FACT_CHECK_SUBJECTS and rubric == "minute":
         attempts = max(attempts, 4)
     teacher = lesson_topics.TEACHERS[subject]
     prompt = _prompt(rubric, subject, topic, teacher)
@@ -391,7 +404,7 @@ def write_script(rubric, subject, topic, attempts=3):
             continue
         script.update(rubric=rubric, subject=subject, topic=topic,
                       teacher=teacher[0], subject_title=teacher[1])
-        if subject in FACT_CHECK_SUBJECTS:
+        if subject in FACT_CHECK_SUBJECTS and rubric == "minute":
             err = _fact_check(script, subject)
             if err:
                 last = "научный редактор нашёл ошибки: " + err
@@ -1150,6 +1163,7 @@ if __name__ == "__main__":
     ap.add_argument("--out", default=os.path.join("output", "lessons_trial"))
     ap.add_argument("--n", type=int, default=1)
     ap.add_argument("--plan", default="", help="через запятую: minute:math,puzzle,parents")
+    ap.add_argument("--topic", default="", help="тема вместо случайной (для пробы)")
     ap.add_argument("--script", default="", help="готовый script.json — без нейросети для текста")
     ap.add_argument("--greetings", action="store_true", help="ролик-сравнение вариантов приветствия")
     a = ap.parse_args()
@@ -1168,7 +1182,7 @@ if __name__ == "__main__":
             subject = subject or {"puzzle": "math", "parents": "parents"}.get(rubric, "math")
             bank = {"puzzle": "puzzle", "parents": "parents"}.get(rubric, subject)
             cur.setdefault(bank, int(time.time()) % len(lesson_topics.TOPICS[bank]))
-            topic = lesson_topics.TOPICS[bank][cur[bank] % len(lesson_topics.TOPICS[bank])]
+            topic = a.topic or lesson_topics.TOPICS[bank][cur[bank] % len(lesson_topics.TOPICS[bank])]
             cur[bank] += 1
             sc = write_script(rubric, subject, topic)
             wd = os.path.join(a.out, f"{k + 1}_{rubric}_{subject}")

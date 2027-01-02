@@ -15,7 +15,8 @@ jobs:
     timeout-minutes: 60
     env:
       DUAS: "1"
-      LESSONS: "minute:chemistry,minute:biology,minute:physics,minute:chinese"
+      LESSONS: "minute:math"
+      TOPIC: "Таблица умножения на 9 на пальцах"
     steps:
       - uses: actions/checkout@v4
       - uses: actions/setup-python@v5
@@ -53,7 +54,7 @@ jobs:
           TAMRA_GEMINI_API_KEY: ${{ secrets.TAMRA_GEMINI_API_KEY }}
         run: |
           for item in $(echo "$LESSONS" | tr ',' ' '); do
-            python -m tamra.lessons --out out/lessons --plan "$item" || echo "::warning::$item не собрался"
+            python -m tamra.lessons --out out/lessons --plan "$item" --topic "$TOPIC" || echo "::warning::$item не собрался"
             for f in out/lessons/1_*.mp4; do [ -f "$f" ] && mv "$f" "out/lessons/${item/:/_}.mp4"; done
             for f in out/lessons/1_*.mp4.texts.json; do [ -f "$f" ] && mv "$f" "out/lessons/${item/:/_}.texts.json"; done
             for d in out/lessons/1_*/; do [ -d "$d" ] && mv "$d" "out/lessons/${item/:/_}_work"; done
